@@ -1,0 +1,1407 @@
+import './site.css';
+import { registerParticipant, saveAttempt } from './studyApi.js';
+
+const $ = (i) => document.getElementById(i),
+  calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const COLS = 256,
+  BANDS = 64,
+  cv = $('c'),
+  gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+
+/* ---------- the picture: one point cloud, drawn as building, reflection and tile ---------- */
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aB; layout(location=2) in vec2 aT; layout(location=3) in vec2 aG;
+uniform vec2 uRes,uYaw; uniform float uK,uHor,uX,uDpr,uTime,uForm,uTile,uP,uQ,uLv,uMir,uGhost,uCalm,uFa,uStars,uDim; uniform vec3 uPt,uGh; uniform vec4 uW[4]; uniform sampler2D uS;
+out vec3 vC; out float vA;
+vec3 h3(float n){return fract(sin(vec3(n*.1031,n*.1130,n*.0973)+vec3(1.1,2.3,4.7))*vec3(43758.54,22578.15,19642.35));}
+void main(){
+  vec3 r=h3(float(gl_VertexID)+uMir*77.),r2=h3(float(gl_VertexID)*1.37+9.);
+  vec3 p=vec3(aP.x*2.-1.,aP.y,(aP.z-.5)*.6); float t=uTime;
+  if(uMir>1.5){ // quiet sky
+    float R=sqrt(r.x)*1.35,A=r.y*6.2832+t*.012; vec2 q=vec2(cos(A)*R,sin(A)*R*uRes.x/uRes.y); q.y=q.y*.9+.1; gl_Position=vec4(q,0.,1.); if(q.y<uHor+.01)gl_Position=vec4(3.);
+    float tw=.6+.4*sin(t*(.4+r.z)+r2.x*40.); vA=(.12+.75*pow(r2.y,9.))*tw*uStars; vC=vec3(.75,.85,1.); gl_PointSize=uDpr*(1.+1.5*pow(r2.y,9.)); return; }
+  float s=clamp(p.x/1.62+.5,0.,1.),f=clamp(p.y/.86,0.,1.),mir=uMir;
+  float head=mix(uP,uQ,mir);
+  vec2 e2=texture(uS,vec2(s,pow(f,.8)*.96+.02)).rg; float e=mix(e2.r,e2.g,mir);
+  float jag=(e-.4)*.05+(r.x-.5)*.03;
+  float lit=1.-smoothstep(head-.03,head+.006,s+jag*step(.001,head)); lit*=step(.0001,head)*uFa;
+  float d=s-head; float front=exp(-d*d*2600.)*step(.0001,head)*step(head,1.02)*uLv;
+  float ahead=exp(-max(d,0.)*9.)*step(0.,d)*step(.0001,head)*uLv;
+  // building assembles out of the sky; the reflection assembles out of dust as the learner speaks
+  float form=clamp(uForm*2.-(.55*r.y+.45*f),0.,1.); form=form*form*(3.-2.*form); form=1.-pow(1.-form,1.6);
+  float sr=.25+sqrt(r.x)*2.4,sa=r2.y*6.2832+t*.05+(form)*2.2*(1.-r.z*.5); vec3 sky=vec3(cos(sa)*sr,.55+sin(sa)*sr*.8,(r.z-.5)*1.6);
+  float loose=mir*(1.-lit)*(1.-uTile);
+  p.z+=front*(.10+e*.35)*(r.z-.2)+lit*e*.05*(r.z-.5);
+  p.x+=front*(r.x-.5)*.05; p.y+=front*(r2.x-.35)*.07*e;
+  p.x+=loose*(r.x-.5)*.16; p.y+=loose*(r2.x-.5)*.20*(1.-ahead*.5);
+  p=mix(sky,p,form); vec2 pd=p.xy-uPt.xy; if(mir<.5){float pw=exp(-dot(pd,pd)*70.)*uPt.z; p.z+=pw*.16*(r.z-.1); p.xy+=pd*pw*.35*r.x; front+=pw*.30;}
+  if(mir>.5){ // water
+    float w=sin(p.y*38.-t*1.6+p.x*5.)*.006+sin(p.y*91.+t*2.3)*.0025; p.x+=w*(1.+p.y*2.)*(1.+uLv*1.5)*uCalm; p.y=-p.y; }
+  // tile
+  float k=clamp(uTile*1.7-r2.z*.7,0.,1.); k=k*k*(3.-2.*k); vec2 g=(mir>.5?aG:aT)*2.-1.;
+  float sw=(1.-k)*k*4.; float an=sw*1.1; mat2 R=mat2(cos(an),-sin(an),sin(an),cos(an));
+  vec3 q=vec3(g*.78,(r.z-.5)*.03+sw*(r.x-.5)*.5); p=mix(p,q,k); p.xy=R*p.xy;
+  float a=uYaw.x,b=uYaw.y; p=vec3(p.x*cos(a)+p.z*sin(a),p.y,p.z*cos(a)-p.x*sin(a)); p.yz=vec2(p.y*cos(b)-p.z*sin(b),p.z*cos(b)+p.y*sin(b));
+  float per=3.4/(3.4-p.z);
+  vec2 px=p.xy*per*uK*2./uRes; gl_Position=vec4(px.x+uX,px.y+uHor,0.,1.);
+  vec3 U=mix(vec3(.50,.97,.95),vec3(.06,.52,1.),aB.y*.9),S=mix(vec3(1.,.80,.50),vec3(1.,.50,.20),aB.y*.8),G=uGh;
+  float base=.12+aB.x; float amb=mix(uGhost,uGhost*.16,mir);
+  float fade=mir>.5?mix(1.,.35,f):1.;
+  float gain=clamp(uK/330.,1.,1.9); float on=lit*(.44+1.1*e+.5*exp(-abs(d)*14.)*uLv)+front*(.25+1.1*e)+ahead*.12;
+  float aw=0.; for(int i=0;i<4;i++){float in_=smoothstep(uW[i].x-.008,uW[i].x+.004,s)*(1.-smoothstep(uW[i].y-.004,uW[i].y+.008,s))*step(.5,uW[i].z); vec3 ec=uW[i].z>1.5?vec3(.62,.46,1.):vec3(1.,.26,.16); S=mix(S,ec,in_*mir); on*=1.+in_*(uW[i].w*1.6+.25*mir); aw=max(aw,in_*uW[i].w);} vec3 col=G*amb*(1.-.8*lit)+(mir>.5?S:U)*on*mix(gain,1.,mir*.5); col=mix(col,(mir>.5?S:U)*.62,k);
+  vA=uDim*base*fade*mix(.85*uStars,1.,form); vC=col+front*e*.22;
+  gl_PointSize=uDpr*per*clamp(uK/300.,.72,1.8)*(1.15+aB.x*.55+front*(.3+1.5*e)+sw*.6);
+}`,
+  FS = `#version 300 es
+precision mediump float; in vec3 vC; in float vA; out vec4 o;
+void main(){vec2 c=gl_PointCoord-.5; o=vec4(vC*vA*smoothstep(.5,.18,length(c)),1.);}`,
+  BV = `#version 300 es
+out vec2 v; void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,0.,1.); }`,
+  BF = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform vec2 uRes; uniform float uHor,uK,uX,uP,uQ,uLv,uTile,uWho,uTime; uniform vec3 uTop,uGlow,uLine;
+void main(){ float y=v.y*2.-1.-uHor, py=y*uRes.y*.5, px=(v.x-.5-uX*.5)*uRes.x;
+  float hz=y>0.?exp(-y*2.1):exp(y*3.4)*.62; vec3 c=mix(uTop,uGlow,hz*(1.-uTile*.55)*(.55+.45*exp(-px*px/(uRes.x*uRes.x*.22))));
+  float h=mix(uP,uQ,uWho),fx=(h-.5)*1.62*uK; vec3 L=mix(vec3(.10,.55,.60),vec3(.75,.42,.12),uWho);
+  float side=mix(step(0.,py),step(py,0.),uWho); vec2 d=vec2(px-fx,py)/uK;
+  c+=L*uLv*(.30*exp(-dot(d,d)*5.)+.0)*(.35+.65*side)*step(.0001,h);
+  float line=exp(-abs(py)/(uRes.y/900.))*(1.-uTile); float w=exp(-abs(px)/(uRes.x*.33));
+  c+=uLine*line*w*.8+L*line*exp(-abs(px-fx)/(uK*.30))*uLv*2.2*step(.0001,h);
+  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); o=vec4(c+(n-.5)/200.,1.); }`;
+const mk = (v, f) => {
+  const p = gl.createProgram();
+  [
+    [gl.VERTEX_SHADER, v],
+    [gl.FRAGMENT_SHADER, f],
+  ].forEach(([t, s]) => {
+    const h = gl.createShader(t);
+    gl.shaderSource(h, s);
+    gl.compileShader(h);
+    if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h));
+    gl.attachShader(p, h);
+  });
+  gl.linkProgram(p);
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+    const n = gl.getActiveUniform(p, i).name;
+    u[n] = gl.getUniformLocation(p, n);
+  }
+  return { p, u };
+};
+let P,
+  B,
+  N = 0,
+  VA,
+  EV,
+  tex;
+const spec = new Uint8Array(COLS * BANDS * 2);
+
+// Tile drawn from points: a = the teacher's star, b = the learner's surround
+function tiles(n) {
+  const T = Math.PI / 4,
+    q = Math.cos(T) / Math.cos(T / 2),
+    a = new Uint16Array(n * 2),
+    b = new Uint16Array(n * 2);
+  const star = (R, k = q) =>
+    Array.from({ length: 17 }, (_, i) => {
+      const r = i % 2 ? R * k : R,
+        t = (i * T) / 2;
+      return [r * Math.cos(t), r * Math.sin(t)];
+    });
+  const A = [
+      [star(0.62), 3],
+      [star(0.585), 2],
+      [star(0.47), 2],
+      [star(0.45), 1.4],
+      [star(0.135), 1.2],
+    ],
+    C = [[star(0.66), 2.4]];
+  for (let i = 0; i < 8; i++) {
+    const t = i * T,
+      p = (r, d) => [r * Math.cos(t + d), r * Math.sin(t + d)];
+    A.push(
+      [[p(0.4, 0), p(0.28, 0.3), p(0.15, 0), p(0.28, -0.3), p(0.4, 0)], 0.8],
+      [[p(0.355, 0), p(0.28, 0.2), p(0.195, 0), p(0.28, -0.2), p(0.355, 0)], 0.5],
+    );
+    C.push(
+      [[p(0.7, 0), p(0.98, 0)], 0.35],
+      [[p(0.92, 0), p(0.8, 0.24), p(0.66 * q, T / 2)], 0.9],
+      [[p(0.92, 0), p(0.8, -0.24), p(0.66 * q, -T / 2)], 0.9],
+      [[p(0.97, 0.0), p(0.86, 0.31), p(0.9, T / 2)], 0.9],
+      [[p(0.97, 0), p(0.86, -0.31), p(0.9, -T / 2)], 0.9],
+    );
+  }
+  const seg = (L) => {
+    const o = [];
+    let s = 0;
+    for (const [P, w] of L)
+      for (let i = 1; i < P.length; i++) {
+        const [x, y] = P[i - 1],
+          [X, Y] = P[i];
+        s += Math.hypot(X - x, Y - y) * w;
+        o.push([s, x, y, X, Y]);
+      }
+    return [o, s];
+  };
+  const put = (L, out) => {
+    const [o, s] = seg(L);
+    for (let i = 0; i < n; i++) {
+      let x, y;
+      if (i % 5 === 0) {
+        const r = Math.sqrt(Math.random()) * (L === A ? 0.57 : 0.97),
+          t = Math.random() * 6.283;
+        x = r * Math.cos(t);
+        y = r * Math.sin(t);
+        if (L === C && r < 0.67) {
+          x *= 1.35;
+          y *= 1.35;
+        }
+      } else {
+        const v = Math.random() * s;
+        let lo = 0,
+          hi = o.length - 1;
+        while (lo < hi) {
+          const m = (lo + hi) >> 1;
+          o[m][0] < v ? (lo = m + 1) : (hi = m);
+        }
+        const [, x0, y0, x1, y1] = o[lo],
+          f = Math.random(),
+          g = () => (Math.random() + Math.random() - 1) * 0.011;
+        x = x0 + (x1 - x0) * f + g();
+        y = y0 + (y1 - y0) * f + g();
+      }
+      out[i * 2] = ((x + 1) / 2) * 65535;
+      out[i * 2 + 1] = ((y + 1) / 2) * 65535;
+    }
+  };
+  put(A, a);
+  put(C, b);
+  return [a, b];
+}
+
+const THEMES = {
+  iliq: {
+    name: 'Iliq tun',
+    top: [0.082, 0.05, 0.046],
+    glow: [0.235, 0.118, 0.078],
+    line: [0.55, 0.32, 0.2],
+    gh: [0.8, 0.58, 0.46],
+    bg: '#150d0c',
+  },
+  shafaq: {
+    name: 'Shafaq',
+    top: [0.12, 0.052, 0.074],
+    glow: [0.42, 0.17, 0.105],
+    line: [0.85, 0.45, 0.28],
+    gh: [0.98, 0.66, 0.52],
+    bg: '#1f0d13',
+  },
+  kok: {
+    name: 'Ko‘k tun',
+    top: [0.031, 0.051, 0.094],
+    glow: [0.052, 0.088, 0.15],
+    line: [0.22, 0.3, 0.42],
+    gh: [0.4, 0.52, 0.78],
+    bg: '#080d18',
+  },
+};
+let theme = 'iliq';
+const mixT = {
+  top: [...THEMES.iliq.top],
+  glow: [...THEMES.iliq.glow],
+  line: [...THEMES.iliq.line],
+  gh: [...THEMES.iliq.gh],
+};
+const DARS = [
+  {
+    t: 'Our journey to the historic city was absolutely fascinating. We stayed in a remarkable hotel near the ancient ruins and explored the narrow cobblestone streets.',
+    w: [
+      [0.22, 0.49],
+      [0.49, 0.99],
+      [0.99, 1.15],
+      [1.15, 1.25],
+      [1.25, 1.87],
+      [1.87, 2.32],
+      [2.32, 2.55],
+      [2.55, 3.24],
+      [3.24, 4.34],
+      [4.74, 4.89],
+      [4.89, 5.36],
+      [5.36, 5.53],
+      [5.53, 5.61],
+      [5.61, 6.35],
+      [6.35, 6.94],
+      [6.94, 7.14],
+      [7.14, 7.29],
+      [7.29, 7.78],
+      [7.78, 8.35],
+      [8.35, 8.47],
+      [8.47, 9.04],
+      [9.04, 9.13],
+      [9.13, 9.59],
+      [9.59, 10.48],
+      [10.48, 11.17],
+    ],
+    e: [
+      [4, 'u', 'his-TOR-ic'],
+      [8, 't', 'FAS-ci-na-ting'],
+      [13, 'u', 're-MARK-a-ble'],
+      [23, 't', 'COB-ble-stone'],
+    ],
+  },
+  {
+    t: "To succeed in today's competitive job market, you need to possess a wide range of practical skills. Employers always look for candidates who show great determination.",
+    w: [
+      [0.27, 0.43],
+      [0.43, 1.04],
+      [1.04, 1.22],
+      [1.22, 1.72],
+      [1.72, 2.4],
+      [2.4, 2.71],
+      [2.71, 3.43],
+      [3.63, 3.81],
+      [3.81, 4.01],
+      [4.01, 4.13],
+      [4.13, 4.58],
+      [4.58, 4.65],
+      [4.65, 5.09],
+      [5.09, 5.47],
+      [5.47, 5.54],
+      [5.54, 6.14],
+      [6.14, 6.83],
+      [7.34, 8.04],
+      [8.04, 8.48],
+      [8.48, 8.68],
+      [8.68, 8.82],
+      [8.82, 9.55],
+      [9.55, 9.69],
+      [9.69, 10.0],
+      [10.0, 10.37],
+      [10.37, 11.56],
+    ],
+    e: [
+      [4, 'u', 'com-PET-i-tive'],
+      [10, 't', 'pos-SESS'],
+      [25, 'u', 'de-ter-mi-NA-tion'],
+    ],
+  },
+  {
+    t: 'Environmental protection is an urgent global issue. We must reduce greenhouse gas emissions and invest in renewable energy sources before it is too late.',
+    w: [
+      [0.34, 1.18],
+      [1.18, 1.96],
+      [1.96, 2.11],
+      [2.11, 2.45],
+      [2.45, 2.78],
+      [2.78, 3.18],
+      [3.18, 3.71],
+      [4.37, 4.52],
+      [4.52, 4.85],
+      [4.85, 5.29],
+      [5.29, 6.04],
+      [6.04, 6.39],
+      [6.39, 7.07],
+      [7.07, 7.17],
+      [7.17, 7.71],
+      [7.71, 7.85],
+      [7.85, 8.46],
+      [8.46, 8.84],
+      [8.84, 9.43],
+      [9.43, 9.86],
+      [9.86, 9.99],
+      [9.99, 10.09],
+      [10.09, 10.42],
+      [10.42, 10.92],
+    ],
+    e: [
+      [0, 'u', 'en-vi-ron-MEN-tal'],
+      [10, 'u', 'GREEN-house'],
+      [12, 't', 'e-MIS-sions'],
+    ],
+  },
+  {
+    t: 'Modern technological advancements have completely revolutionized the way we communicate. Artificial intelligence is now being integrated into almost every aspect of our daily lives.',
+    w: [
+      [0.25, 0.8],
+      [0.8, 1.65],
+      [1.65, 2.53],
+      [2.53, 2.7],
+      [2.7, 3.3],
+      [3.3, 4.25],
+      [4.25, 4.36],
+      [4.36, 4.59],
+      [4.59, 4.81],
+      [4.81, 5.81],
+      [6.27, 6.97],
+      [6.97, 7.8],
+      [7.8, 7.93],
+      [7.93, 8.19],
+      [8.19, 8.53],
+      [8.53, 9.22],
+      [9.22, 9.59],
+      [9.59, 10.01],
+      [10.01, 10.29],
+      [10.29, 10.89],
+      [10.89, 10.99],
+      [10.99, 11.12],
+      [11.12, 11.56],
+      [11.56, 12.26],
+    ],
+    e: [
+      [1, 'u', 'tech-no-LOG-i-cal'],
+      [2, 't', 'ad-VANCE-ments'],
+      [10, 't', 'ar-ti-FI-cial'],
+    ],
+  },
+  {
+    t: 'Building a strong community requires mutual respect and understanding among its members. We should encourage everyone to participate actively in local events.',
+    w: [
+      [0.29, 0.73],
+      [0.73, 0.76],
+      [0.76, 1.16],
+      [1.16, 1.87],
+      [1.87, 2.5],
+      [2.5, 2.99],
+      [2.99, 3.63],
+      [3.63, 3.74],
+      [3.74, 4.53],
+      [4.53, 4.8],
+      [4.8, 4.98],
+      [4.98, 5.65],
+      [6.07, 6.22],
+      [6.22, 6.5],
+      [6.5, 7.16],
+      [7.16, 7.69],
+      [7.69, 7.81],
+      [7.81, 8.6],
+      [8.6, 9.24],
+      [9.24, 9.41],
+      [9.41, 9.81],
+      [9.81, 10.39],
+    ],
+    e: [
+      [3, 'u', 'com-MU-ni-ty'],
+      [5, 't', 'MU-tu-al'],
+      [17, 'u', 'par-TIC-i-pate'],
+    ],
+  },
+];
+const marks = new Float32Array(16);
+let L = 0,
+  results = [];
+const st = {
+  x: 0,
+  fa: 1,
+  pt: 0,
+  px: 0,
+  py: 0,
+  mode: 'site',
+  scene: 0,
+  step: 'sayt',
+  p: 0,
+  q: 0,
+  lv: 0,
+  who: 0,
+  form: 0,
+  tile: 0,
+  ghost: 0.55,
+  k: 1,
+  hor: 0,
+  yx: 0,
+  yy: 0,
+  mx: 0,
+  my: 0,
+};
+let first = true,
+  W = 0,
+  H = 0,
+  dpr = 1;
+const lerp = (a, b, f) => a + (b - a) * f,
+  smooth = (f) => f * f * (3 - 2 * f);
+// Where the picture sits in each section of the site: size, horizon (from top), horizontal place, tile
+function scenes() {
+  const w = W >= 900,
+    m = Math.min(W / 1.7, (H * 0.27) / 0.86);
+  return w
+    ? [
+        { k: Math.min(W * 0.37, H * 0.66), y: 0.8, x: 0.665, t: 0 },
+        { k: Math.min(W * 0.72, H * 1.2), y: 0.99, x: 0.84, t: 0 },
+        { k: Math.min(W * 0.3, H * (H < 820 ? 0.26 : 0.33)), y: H < 820 ? 0.35 : 0.39, x: 0.5, t: 0 },
+        { k: Math.min(W * 0.27, H * 0.44), y: 0.5, x: 0.73, t: 1 },
+        { k: Math.min(W * 0.42, H * (H < 820 ? 0.29 : 0.4)), y: H < 820 ? 0.71 : 0.68, x: 0.5, t: 0 },
+      ]
+    : [
+        { k: W / 1.62, y: 0.6, x: 0.5, t: 0 },
+        { k: W * 0.8, y: 0.38, x: 0.5, t: 0 },
+        { k: m * 0.9, y: 0.3, x: 0.5, t: 0 },
+        { k: W * 0.4, y: 0.27, x: 0.5, t: 1 },
+        { k: W / 1.7, y: 0.58, x: 0.5, t: 0 },
+      ];
+}
+function view() {
+  const wide = W >= 900,
+    s = st.step; // returns size, horizon, x, tile
+  if (s === 'sayt') {
+    const S = scenes(),
+      i = Math.min(S.length - 1, st.scene | 0),
+      j = Math.min(S.length - 1, i + 1),
+      f = smooth(Math.max(0, Math.min(1, (st.scene - i - 0.12) / 0.76))),
+      g = (n) => lerp(S[i][n], S[j][n], f);
+    return [g('k'), 1 - 2 * g('y'), g('x') * 2 - 1, g('t')];
+  }
+  if (s === 'royxat' || s === 'kod')
+    return wide
+      ? [Math.min(W * 0.33, H * 0.6), 1 - 2 * (s === 'kod' ? 0.62 : 0.76), 0.4, 0]
+      : s === 'kod'
+        ? [W * 0.26, 1 - 2 * 0.19, 0, 0]
+        : [W * 0.4, 1 - 2 * 0.24, 0, 0];
+  let k = wide ? Math.min((W * 0.5) / 1.7, (H * 0.36) / 0.86) : Math.min(W / 1.7, (H * 0.27) / 0.86),
+    y = wide ? 0.47 : 0.49;
+  if (!wide && s === 'natija') {
+    k = Math.min(W / 2.6, (H * 0.132) / 0.86);
+    y = 0.39;
+  }
+  if (s === 'koshin') {
+    k = wide ? H * 0.4 : Math.min(W * 0.5, H * 0.27);
+    y = wide ? 0.46 : 0.56;
+  }
+  if (s === 'sertifikat') {
+    k = Math.max(W, H) * 0.9;
+    y = 0.5;
+  }
+  return [k, 1 - 2 * y, 0, s === 'koshin' || s === 'sertifikat' ? 1 : 0];
+}
+function size() {
+  W = innerWidth;
+  H = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+}
+const ease = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const t = now / 1000,
+    dt = Math.min(0.05, t - last || 0.016);
+  last = t;
+  tick(dt);
+  draw(t, dt);
+}
+function draw(t, dt) {
+  if (innerWidth !== W || innerHeight !== H) size();
+  const [k, h, x, tt] = view(),
+    r = calm ? 60 : st.step === 'sayt' ? 7 : 3.2;
+  if (first) {
+    st.k = k * (calm ? 1 : 1.9);
+    st.hor = h;
+    st.x = x;
+    first = false;
+  }
+  if (st.form < 1 && st.step === 'sayt' && !calm) st.k = k * (1 + 1.1 * Math.pow(1 - st.form, 2));
+  st.k = ease(st.k, k, r, dt);
+  st.hor = ease(st.hor, h, r, dt);
+  st.x = ease(st.x, x, r, dt);
+  for (const n of ['top', 'glow', 'line', 'gh'])
+    for (let i = 0; i < 3; i++) mixT[n][i] = ease(mixT[n][i], THEMES[theme][n][i], calm ? 60 : 2.6, dt);
+  if (N) st.form = calm ? 1 : Math.min(1, st.form + dt / (st.step === 'sayt' ? 5.5 : 2));
+  st.tile = calm
+    ? tt
+    : st.step === 'sayt'
+      ? ease(st.tile, tt, 5, dt)
+      : st.tile + Math.sign(tt - st.tile) * Math.min(Math.abs(tt - st.tile), dt / 2.4);
+  st.ghost = ease(
+    st.ghost,
+    { sayt: 0.6, royxat: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
+      st.step
+    ],
+    2,
+    dt,
+  );
+  st.yx = ease(st.yx, (calm ? 0 : Math.sin(t * 0.22) * 0.13) + st.mx * 0.16, 2.5, dt);
+  st.yy = ease(st.yy, st.my * 0.05, 2.5, dt);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.disable(gl.BLEND);
+  const set = (o) => {
+    gl.useProgram(o.p);
+    const u = o.u,
+      f = (n, v) => u[n] && gl.uniform1f(u[n], v);
+    gl.uniform2f(u.uRes, W, H);
+    f('uK', st.k);
+    f('uHor', st.hor);
+    f('uP', st.p);
+    f('uQ', st.q);
+    f('uLv', st.lv);
+    f('uTile', st.tile);
+    f('uWho', st.who);
+    f('uTime', t % 1000);
+    f('uForm', st.form);
+    f('uDpr', dpr);
+    f('uGhost', st.ghost);
+    f('uCalm', calm ? 0 : 1);
+    f('uX', st.x);
+    f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' ? 0.28 : 1, 3, dt)));
+    f('uFa', st.fa);
+    f('uStars', st.step === 'sayt' ? 1 : 0.6);
+    const v = (n, a) => u[n] && gl.uniform3f(u[n], ...a);
+    v('uTop', mixT.top);
+    v('uGlow', mixT.glow);
+    v('uLine', mixT.line);
+    v('uGh', mixT.gh);
+    v('uPt', [st.px, st.py, st.pt]);
+    if (u['uW[0]']) gl.uniform4fv(u['uW[0]'], marks);
+    if (u.uYaw) gl.uniform2f(u.uYaw, st.yx, st.yy);
+  };
+  set(B);
+  gl.bindVertexArray(EV);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!N) return;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, BANDS, gl.RG, gl.UNSIGNED_BYTE, spec);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  set(P);
+  gl.bindVertexArray(VA);
+  const n = W < 700 ? Math.min(N, 52000) : W * dpr < 1700 ? Math.min(N, 95000) : N;
+  gl.uniform1f(P.u.uMir, 2);
+  gl.drawArrays(gl.POINTS, 0, W < 700 ? 500 : 1500);
+  gl.uniform1f(P.u.uMir, 0);
+  gl.drawArrays(gl.POINTS, 0, n);
+  gl.uniform1f(P.u.uMir, 1);
+  gl.drawArrays(gl.POINTS, 0, n);
+}
+
+/* ---------- voice: the same analysis for the teacher and the learner ---------- */
+let ctx,
+  buf,
+  an,
+  src,
+  mic,
+  raw,
+  t0 = 0,
+  run = '',
+  heard = 0,
+  quiet = 0,
+  demo = false,
+  loud = 0.02;
+const env = [new Float32Array(COLS), new Float32Array(COLS)];
+let count = 0,
+  col = 0;
+const keep = (k, v) => {
+  try {
+    v === undefined ? null : sessionStorage.setItem(k, v);
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+async function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    an = ctx.createAnalyser();
+    an.fftSize = 1024;
+    an.smoothingTimeConstant = 0.35;
+    raw = [new Uint8Array(512), new Float32Array(1024)];
+  }
+  if (ctx.state !== 'running') ctx.resume();
+  const l = L;
+  if (!bufs[l]) bufs[l] = await ctx.decodeAudioData(await (await fetch(`/audio/lesson-m-${l + 1}.mp3`)).arrayBuffer());
+  buf = bufs[l];
+}
+const bufs = [];
+// The learner's recording, kept only when the lesson step is finished
+let recorder = null,
+  recStart = 0;
+function startRecorder() {
+  if (!window.MediaRecorder) return;
+  const type = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!type) return;
+  recorder = new MediaRecorder(mic, { mimeType: type, audioBitsPerSecond: 64000 });
+  recStart = performance.now();
+  recorder.start();
+}
+function takeRecording() {
+  const r = recorder;
+  recorder = null;
+  if (!r || r.state === 'inactive') return Promise.resolve(null);
+  const seconds = Math.round((performance.now() - recStart) / 100) / 10;
+  return new Promise((done) => {
+    r.ondataavailable = (e) => done({ blob: e.data, seconds });
+    r.stop();
+  });
+}
+const dur = () => (buf ? buf.duration : 11.5);
+function wipe(c) {
+  for (let i = c; i < spec.length; i += 2) spec[i] = 0;
+  env[c].fill(0);
+  col = 0;
+}
+function hear(c, s) {
+  // write what is sounding now into the columns passed since the last frame
+  an.getByteFrequencyData(raw[0]);
+  an.getFloatTimeDomainData(raw[1]);
+  let e = 0;
+  for (const v of raw[1]) e += v * v;
+  e = Math.sqrt(e / 1024);
+  loud = Math.max(loud * 0.9995, e, 0.02);
+  const lv = Math.min(1, (e / loud) * 1.25),
+    to = Math.min(COLS - 1, Math.floor(s * COLS)),
+    hz = ctx.sampleRate / 1024;
+  for (let x = Math.min(col, to); x <= to && s <= 1; x++) {
+    env[c][x] = e;
+    for (let b = 0; b < BANDS; b++) {
+      const f = 90 * Math.pow(62, b / BANDS),
+        i = f / hz,
+        j = i | 0,
+        v = (raw[0][j] * (1 - i + j) + raw[0][j + 1] * (i - j)) / 255;
+      spec[(b * COLS + x) * 2 + c] = 255 * Math.min(1, Math.pow(Math.max(0, v - 0.22) / 0.62, 1.5));
+    }
+  }
+  col = to;
+  return lv;
+}
+function off() {
+  run = '';
+  if (src) {
+    src.onended = null;
+    try {
+      src.stop();
+    } catch { /* already stopped */ }
+    src = null;
+  }
+  if (recorder) {
+    if (recorder.state !== 'inactive') recorder.stop();
+    recorder = null;
+  }
+  if (mic) {
+    mic.getTracks().forEach((t) => t.stop());
+    mic = null;
+  }
+  icon();
+}
+const icon = () => {
+  $('pi').setAttribute('d', run === 'l' ? 'M7 5h3.4v14H7zM13.6 5H17v14h-3.4z' : 'M8 4.5v15l11.5-7.5z');
+  $('play').setAttribute('aria-label', run === 'l' ? 'To‘xtatish' : 'Tinglash');
+};
+async function listen() {
+  if (run === 'l') {
+    off();
+    return;
+  }
+  await audio();
+  off();
+  wipe(0);
+  an.disconnect();
+  src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(an);
+  an.connect(ctx.destination);
+  src.start();
+  t0 = ctx.currentTime;
+  run = 'l';
+  st.who = 0;
+  st.p = 0.001;
+  icon();
+  src.onended = () => {
+    off();
+    st.p = 1.1;
+    count++;
+    show();
+  };
+}
+async function record() {
+  go('yozish');
+  $('rst').textContent = 'Mikrofon ulanmoqda';
+  $('rtip').textContent = 'Eslab qolganingizni ustoz ohangida qaytaring.';
+  $('rtip').className = '';
+  $('clk').textContent = '0:00';
+  $('rst').className = '';
+  await audio();
+  off();
+  wipe(1);
+  st.q = 0;
+  st.who = 1;
+  an.disconnect();
+  heard = 0;
+  quiet = 0;
+  demo = false;
+  loud = 0.02;
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
+    });
+    ctx.createMediaStreamSource(mic).connect(an);
+    startRecorder();
+    $('rst').textContent = 'Gapirishingizni kutyapman';
+  } catch {
+    demo = true;
+    src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 0.94;
+    src.connect(an);
+    src.start();
+    $('rst').textContent = 'Namuna ovoz';
+    $('rtip').textContent = 'Bu oynada mikrofon yopiq, shuning uchun namuna ovoz ko‘rsatilmoqda.';
+    $('rtip').className = 'err';
+  }
+  if (st.step !== 'yozish') {
+    off();
+    return;
+  }
+  run = 'r';
+  t0 = ctx.currentTime;
+}
+// The opening shows the lesson itself: the recorded teacher's voice, then an answer from below
+let show0 = null,
+  clock = 0;
+fetch('/scene/ovoz.bin')
+  .then((r) => r.arrayBuffer())
+  .then((b) => {
+    show0 = new Uint8Array(b);
+    paint();
+  });
+function paint() {
+  if (!show0 || !['sayt', 'royxat', 'kod'].includes(st.step)) return;
+  const n = COLS * BANDS;
+  for (let i = 0; i < n; i++) {
+    spec[i * 2] = show0[i];
+    spec[i * 2 + 1] = Math.min(255, show0[i] * (0.8 + 0.4 * Math.random()));
+  }
+  clock = 0;
+}
+function opening(dt) {
+  st.pt = ease(st.pt, st.hover && st.scene < 0.4 && st.form >= 1 ? 1 : 0, 4, dt);
+  if (calm) {
+    st.p = st.q = 1.1;
+    st.fa = 1;
+    return;
+  }
+  if (st.form < 0.93 || !show0) return 0;
+  clock += dt;
+  const D = 7,
+    c = clock % (2 * D + 5.5),
+    e = (s) => (s > 0 && s < 1 ? show0[COLS * BANDS + Math.floor(s * COLS)] / 255 : 0),
+    a = c / D,
+    b = (c - D - 0.5) / D;
+  st.p = Math.max(0.0001, Math.min(1.1, a));
+  st.q = Math.max(0, Math.min(1.1, b));
+  st.fa = c > 2 * D + 3.7 ? Math.max(0, 1 - (c - 2 * D - 3.7) / 1.6) : Math.min(1, c * 4);
+  st.who = c > D + 0.3 ? 1 : 0;
+  return a < 1 ? e(a) : e(b);
+}
+function tick(dt) {
+  let lv = 0;
+  const now = ctx ? ctx.currentTime : 0;
+  if (st.step === 'sayt') lv = opening(dt) || 0;
+  else if (st.step === 'royxat' || st.step === 'kod') {
+    st.fa = 1;
+    const c = st.step === 'kod',
+      a = c ? 1.1 : (reg.done / 6) * 1.02,
+      b = c ? (reg.digits / 4) * 1.05 : 0,
+      d = Math.abs(a - st.p) + Math.abs(b - st.q);
+    st.p = ease(st.p, a, calm ? 60 : 2.4, dt);
+    st.q = ease(st.q, b, calm ? 60 : 2.4, dt);
+    if (st.p < 0.004) st.p = 0;
+    if (st.q < 0.004) st.q = 0;
+    st.who = c ? 1 : 0;
+    lv = Math.min(0.8, d * 5);
+  } else {
+    st.fa = 1;
+    st.pt = 0;
+  }
+  if (run === 'l') {
+    const s = (now - t0) / dur();
+    lv = hear(0, s);
+    st.p = Math.max(0.001, s);
+  } else if (run === 'r') {
+    if (!heard) {
+      an.getFloatTimeDomainData(raw[1]);
+      let e = 0;
+      for (const v of raw[1]) e += v * v;
+      e = Math.sqrt(e / 1024);
+      if (e > 0.018 || (demo && now - t0 > 0.3)) {
+        heard = 1;
+        t0 = now;
+        col = 0;
+        if (!demo) $('rst').textContent = 'Yozilmoqda';
+      } else {
+        lv = 0.25 + 0.2 * Math.sin(now * 3);
+        st.q = 0.002;
+      }
+    }
+    if (heard) {
+      const x = now - t0,
+        s = x / dur();
+      lv = hear(1, s);
+      st.q = Math.max(0.002, Math.min(1, s));
+      $('clk').textContent = '0:' + String(Math.floor(x)).padStart(2, '0');
+      quiet = lv < 0.12 ? quiet + dt : 0;
+      if (s >= 1.04 || (s > 0.55 && quiet > 1.6)) finish();
+    }
+  }
+  st.lv = ease(st.lv, lv, lv > st.lv ? 30 : 7, dt);
+}
+function rhythm() {
+  // correlation of the two loudness curves, best over small time shifts
+  const sm = (a) =>
+      a.map((_, i) => {
+        let s = 0;
+        for (let j = -3; j <= 3; j++) s += a[Math.max(0, Math.min(COLS - 1, i + j))];
+        return Math.sqrt(s / 7);
+      }),
+    A = sm(env[0]),
+    B = sm(env[1]);
+  let best = 0;
+  for (let l = -18; l <= 28; l++) {
+    let n = 0,
+      a = 0,
+      b = 0,
+      aa = 0,
+      bb = 0,
+      ab = 0;
+    for (let i = 0; i < COLS; i++) {
+      const y = B[i + l];
+      if (y === undefined) continue;
+      const x = A[i];
+      n++;
+      a += x;
+      b += y;
+      aa += x * x;
+      bb += y * y;
+      ab += x * y;
+    }
+    const c = (ab - (a * b) / n) / Math.sqrt((aa - (a * a) / n) * (bb - (b * b) / n) || 1);
+    if (c > best) best = c;
+  }
+  return Math.round(best * 100);
+}
+function finish() {
+  const had = heard,
+    recording = had && !demo ? takeRecording() : null;
+  off();
+  if (!had) {
+    go('tinglash');
+    return;
+  }
+  st.q = 1.1;
+  st.p = 1.1;
+  const r = rhythm();
+  $('score').textContent = 'Ritm ' + r + '% mos';
+  $('stip').textContent = demo
+    ? 'Bu namuna ovoz natijasi. O‘z ovozingiz uchun brauzerda oching.'
+    : r >= 70
+      ? 'Ustoz ohangiga juda yaqin keldingiz.'
+      : r >= 45
+        ? 'Ohang o‘xshash. Yana bir marta eshitib ko‘ring.'
+        : 'Ustozni yana tinglab, qaytadan ayting.';
+  results[L] = { r, count, demo, a: env[0].slice(), b: env[1].slice() };
+  keep('sl-r', JSON.stringify(results.map((x) => ({ ...x, a: round(x.a), b: round(x.b) }))));
+  natija();
+  store(recording, r);
+  go('natija');
+}
+const round = (a) => Array.from(a, (v) => Math.round(v * 1e4) / 1e4);
+// Saves the attempt; the same id is reused, so a retry never stores it twice
+let participant = null,
+  unsaved = 0;
+async function store(recording, rhythm) {
+  const line = document.createElement('span'),
+    lessonId = L + 1,
+    listenCount = count;
+  $('lc').append(line);
+  if (!recording) {
+    line.textContent = 'Namuna ovoz saqlanmaydi.';
+    return;
+  }
+  line.textContent = 'Saqlanmoqda';
+  const got = await recording;
+  if (!got?.blob.size) {
+    line.textContent = 'Bu brauzer ovozni yozib bera olmadi, natija saqlanmadi.';
+    return;
+  }
+  const attemptId = newId(),
+    attempt = async () => {
+      for (let i = 0; ; i++) {
+        try {
+          return await saveAttempt({
+            participant,
+            attemptId,
+            lessonId,
+            listenCount,
+            rhythm,
+            durationSeconds: got.seconds,
+            audioBlob: got.blob,
+          });
+        } catch (e) {
+          if (i === 2 || e.status < 500) throw e;
+          await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+        }
+      }
+    };
+  const run = async () => {
+    line.textContent = 'Saqlanmoqda';
+    unsaved++;
+    try {
+      await attempt();
+      line.textContent = 'Ovoz va natija saqlandi.';
+    } catch {
+      line.textContent = 'Saqlanmadi. ';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Qayta urinish';
+      b.onclick = run;
+      line.append(b);
+    } finally {
+      unsaved--;
+    }
+  };
+  run();
+}
+const newId = () => crypto.randomUUID();
+addEventListener('beforeunload', (e) => {
+  if (unsaved) e.preventDefault();
+});
+
+/* ---------- steps ---------- */
+function show() {
+  $('cnt').textContent = count;
+  $('ready').disabled = !count;
+}
+function go(s) {
+  st.step = s;
+  document.querySelectorAll('.step').forEach((e) => {
+    const on = e.dataset.step === s;
+    e.classList.toggle('on', on);
+    e.inert = !on;
+  });
+  show();
+  if (s === 'tinglash') {
+    st.q = 0;
+  }
+  $('site').classList.toggle('on', s === 'sayt');
+  $('site').inert = s !== 'sayt';
+  document.body.classList.toggle('dars', s !== 'sayt');
+  $('dars').hidden = ['royxat', 'kod', 'sertifikat'].includes(s);
+  $('dars').textContent = L + 1 + '-dars';
+  picked = s === 'natija' ? picked : -1;
+  setMarks();
+  if (s === 'sayt') {
+    st.tile = 0;
+    paint();
+  }
+}
+const lesson = () => {
+  count = 0;
+  buf = bufs[L];
+  $('ltip').textContent = 'Matn yashirin. Xohlagancha eshiting.';
+  st.p = st.q = 0;
+  wipe(0);
+  wipe(1);
+  go('tinglash');
+  listen();
+};
+// Registration. The 4-digit code is not sent yet: any four digits pass
+const reg = { done: 0, digits: 0, ok: false },
+  mail = () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('email').value.trim());
+const start = () => {
+  if (reg.ok) return lesson();
+  go('royxat');
+  paint();
+  st.p = st.q = 0;
+  $('ism').focus({ preventScroll: true });
+};
+document.querySelectorAll('.go').forEach((b) => (b.onclick = start));
+const check = () => {
+  const f = $('reg');
+  reg.done = [
+    $('ism').value.trim().length > 2,
+    $('guruh').value.trim(),
+    mail(),
+    f.daraja.value,
+    f.jins.value,
+    $('roz').checked,
+  ].filter(Boolean).length;
+  $('kodol').disabled = reg.done < 6;
+  if (mail()) $('exato').textContent = '';
+};
+$('reg').oninput = $('reg').onchange = check;
+$('email').onblur = () => {
+  $('exato').textContent = $('email').value && !mail() ? 'Email to‘liq emas. Masalan: ism@gmail.com' : '';
+};
+$('reg').onsubmit = (e) => {
+  e.preventDefault();
+  if (reg.done < 6) return;
+  $('kimga').textContent = $('email').value.trim();
+  go('kod');
+  D[0].focus({ preventScroll: true });
+};
+$('digits').innerHTML = [1, 2, 3, 4]
+  .map(
+    (i) =>
+      `<input id="d${i}" inputmode="numeric" maxlength="4" autocomplete="${i === 1 ? 'one-time-code' : 'off'}" aria-label="${i}-raqam">`,
+  )
+  .join('');
+const D = [1, 2, 3, 4].map((i) => $('d' + i)),
+  count4 = () => {
+    reg.digits = D.filter((d) => d.value).length;
+    $('tasdiq').disabled = reg.digits < 4;
+  };
+D.forEach((d, i) => {
+  d.oninput = () => {
+    const v = d.value.replace(/\D/g, '');
+    d.value = '';
+    [...v].slice(0, 4 - i).forEach((c, j) => (D[i + j].value = c));
+    if (v) D[Math.min(3, i + v.length)].focus();
+    count4();
+  };
+  d.onkeydown = (e) => {
+    if (e.key === 'Backspace' && !d.value && i) {
+      D[i - 1].value = '';
+      D[i - 1].focus();
+      count4();
+      e.preventDefault();
+    }
+  };
+});
+$('kodf').onsubmit = async (e) => {
+  e.preventDefault();
+  if (reg.digits < 4 || $('tasdiq').disabled) return;
+  audio().catch(() => {}); // started inside the tap, Safari needs it
+  const f = $('reg'),
+    fullName = $('ism').value.trim();
+  $('tasdiq').disabled = true;
+  $('tasdiq').textContent = 'Saqlanmoqda';
+  $('kxato').textContent = '';
+  try {
+    const saved = await registerParticipant({
+      fullName,
+      academicGroup: $('guruh').value.trim(),
+      email: $('email').value.trim(),
+      gender: f.jins.value === 'a' ? 'female' : 'male',
+      languageLevel: f.daraja.value === 'i' ? 'Intermediate' : 'Upper Intermediate',
+      consent: $('roz').checked,
+    });
+    participant = { ...saved, fullName };
+    keep('sl-p', JSON.stringify(participant));
+    reg.ok = true;
+    lesson();
+  } catch {
+    $('kxato').textContent = 'Saqlab bo‘lmadi. Internetni tekshirib, qayta bosing.';
+  } finally {
+    $('tasdiq').disabled = false;
+    $('tasdiq').textContent = 'Tasdiqlash';
+  }
+};
+$('ortga').onclick = () => {
+  D.forEach((d) => (d.value = ''));
+  count4();
+  go('royxat');
+  $('email').focus();
+};
+$('home').onclick = () => {
+  off();
+  go('sayt');
+  $('site').scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+};
+$('play').onclick = listen;
+$('ready').onclick = () => {
+  off();
+  st.p = 1.1;
+  record();
+};
+$('stop').onclick = finish;
+$('redo').onclick = () => record();
+$('next').onclick = () => {
+  off();
+  koshin();
+  go('koshin');
+};
+$('again').onclick = () => {
+  if (L >= 4) {
+    sertifikat();
+    return;
+  }
+  L++;
+  lesson();
+};
+$('cert').onclick = $('cback').onclick = null;
+$('cert').onclick = () => sertifikat();
+$('cback').onclick = () => {
+  koshin();
+  go('koshin');
+};
+$('restart').onclick = () => {
+  off();
+  count = 0;
+  L = 0;
+  results = [];
+  participant = null;
+  keep('sl-p', '');
+  keep('sl-r', '');
+  reg.ok = false;
+  reg.done = 0;
+  reg.digits = 0;
+  $('reg').reset();
+  $('kodf').reset();
+  $('kodol').disabled = $('tasdiq').disabled = true;
+  wipe(0);
+  wipe(1);
+  go('sayt');
+  $('site').scrollTo(0, 0);
+};
+// Results: words are buttons; the word marks are sample data until real pronunciation scoring is connected
+let picked = -1;
+function setMarks() {
+  marks.fill(0);
+  const d = DARS[L],
+    T = dur();
+  if (st.step === 'natija')
+    d.e.forEach(([j, k], i) =>
+      marks.set([d.w[j][0] / T, d.w[j][1] / T, k === 'u' ? 2 : 1, picked === j ? 1 : 0], i * 4),
+    );
+}
+function natija() {
+  picked = -1;
+  const d = DARS[L];
+  $('lc').textContent = 'Audioni eshitish soni: ' + count;
+  $('gap').replaceChildren(
+    ...d.t.split(' ').flatMap((w, j) => {
+      const b = document.createElement('button'),
+        e = d.e.find((x) => x[0] === j);
+      b.type = 'button';
+      b.textContent = w;
+      b.className = 'w' + (e ? ' ' + e[1] : '');
+      b.onclick = () => pick(j);
+      return [b, ' '];
+    }),
+  );
+  detail();
+}
+function detail() {
+  const d = DARS[L],
+    e = d.e.find((x) => x[0] === picked),
+    D = $('det');
+  D.replaceChildren();
+  const add = (t, c) => {
+    const n = document.createElement('span');
+    n.className = c || '';
+    n.textContent = t;
+    D.append(n);
+  };
+  if (picked < 0 || !e) {
+    add('Talaffuz', 'k t');
+    add('Urg‘u', 'k u');
+    add('Belgilar namuna. So‘zni bosib ustozni eshiting.', 'n');
+  } else {
+    add(
+      e[2]
+        .split('-')
+        .map((x) => (x === x.toUpperCase() ? x : x))
+        .join(' · '),
+      'syl ' + e[1],
+    );
+    add(e[1] === 'u' ? 'Urg‘u katta harfli bo‘g‘inga tushadi.' : 'Tovushlarni ustoz ortidan qayta ayting.', 'n');
+  }
+}
+async function pick(j) {
+  off();
+  await audio();
+  const d = DARS[L],
+    [a, b] = d.w[j];
+  picked = j;
+  [...$('gap').children].forEach((n, i) => n.classList.toggle('on', i === j));
+  detail();
+  setMarks();
+  an.disconnect();
+  const q = (src = ctx.createBufferSource());
+  q.buffer = buf;
+  q.connect(an);
+  an.connect(ctx.destination);
+  q.start(0, Math.max(0, a - 0.04), b - a + 0.1);
+  q.onended = () => {
+    if (src === q) src = null;
+  };
+}
+const NTH = ['Birinchi', 'Ikkinchi', 'Uchinchi', 'To‘rtinchi', 'Beshinchi'];
+const oct = (R, r, c) =>
+  Array.from({ length: 16 }, (_, i) => {
+    const q = i % 2 ? r : R,
+      t = (i * Math.PI) / 8 - Math.PI / 2;
+    return (c + q * Math.cos(t)).toFixed(1) + ',' + (c + q * Math.sin(t)).toFixed(1);
+  }).join(' ');
+function koshin() {
+  $('kt').textContent = NTH[L] + ' koshin sizniki';
+  $('kp').textContent =
+    L < 4
+      ? `Koshin obidalarni bezaydigan naqshli plitka. Yana ${4 - L} ta yig‘sangiz, sertifikat ochiladi.`
+      : 'Naqsh to‘ldi. Sertifikatingiz tayyor.';
+  $('again').textContent = L < 4 ? 'Keyingi dars' : 'Sertifikatni ochish';
+  $('cert').hidden = L >= 4;
+  $('five').setAttribute('aria-label', `5 darsdan ${L + 1} tasi tugadi`);
+  $('five').innerHTML = NTH.map(
+    (_, i) =>
+      `<li><svg viewBox="0 0 30 30" aria-hidden="true"><polygon class="${i <= L ? 'got' : ''}" points="${oct(13.6, 10.4, 15)}"/></svg></li>`,
+  ).join('');
+}
+// Certificate: the ornament is drawn from the recorded loudness curves, one ring per lesson
+function sertifikat() {
+  const n = COLS * BANDS,
+    base = Array.from({ length: COLS }, (_, i) => (show0 ? show0[n + i] / 255 : 0.4));
+  let sample = false;
+  const five = NTH.map((_, l) => {
+      if (results[l]) {
+        sample ||= results[l].demo;
+        return results[l];
+      }
+      sample = true;
+      const a = base.map((_, i) => base[(i * (l % 2 ? -1 : 1) + l * 61 + COLS * 2) % COLS]);
+      return { r: 0, count: 0, a, b: a.map((v, i) => v * (0.7 + 0.3 * Math.sin(i * 0.31 + l))) };
+    }),
+    done = results.filter(Boolean);
+  const M = 150,
+    cx = 200;
+  let g = '';
+  five.forEach((d, l) => {
+    const m1 = Math.max(...d.a, 0.01),
+      m2 = Math.max(...d.b, 0.01),
+      R = 50 + l * 21.5;
+    let p = '',
+      q = '';
+    for (let i = 0; i < M; i++) {
+      const t = (i / M) * 6.28318 - 1.5708,
+        j = Math.floor((i / M) * COLS),
+        c = Math.cos(t),
+        s = Math.sin(t),
+        u = 1 + (d.a[j] / m1) * 11,
+        v = 1 + (d.b[j] / m2) * 9;
+      p += `M${(cx + c * R).toFixed(1)} ${(cx + s * R).toFixed(1)}L${(cx + c * (R + u)).toFixed(1)} ${(cx + s * (R + u)).toFixed(1)}`;
+      q += `M${(cx + c * (R - 1.5)).toFixed(1)} ${(cx + s * (R - 1.5)).toFixed(1)}L${(cx + c * (R - 1.5 - v)).toFixed(1)} ${(cx + s * (R - 1.5 - v)).toFixed(1)}`;
+    }
+    g += `<g class="ring" style="animation-delay:${0.7 + l * 0.22}s"><path d="${p}" stroke="#0d6f78"/><path d="${q}" stroke="#c2761a"/></g>`;
+  });
+  $('seal').innerHTML =
+    `<svg viewBox="0 0 400 400" role="img" aria-label="Ovozdan chizilgan naqsh" fill="none" stroke-width="2.3" stroke-linecap="round"><polygon points="${oct(196, 150.5, cx)}" stroke="#16306e" stroke-width="2.5"/><polygon points="${oct(188, 144.5, cx)}" stroke="#0d6f78" stroke-width="1"/>${g}<polygon points="${oct(30, 23, cx)}" fill="#16306e"/><polygon points="${oct(17, 13, cx)}" fill="#c2761a"/></svg>`;
+  $('cn').textContent = $('ism').value.trim() || 'Ism va familiya';
+  $('c1').textContent = done.length ? Math.round(done.reduce((a, d) => a + d.r, 0) / done.length) + '%' : '0%';
+  $('c2').textContent = done.reduce((a, d) => a + d.count, 0);
+  const t = new Date();
+  $('c3').textContent = [t.getDate(), t.getMonth() + 1, t.getFullYear()]
+    .map((x) => String(x).padStart(2, '0'))
+    .join('.');
+  $('cap').textContent = sample
+    ? `Namuna: ${done.filter((d) => !d.demo).length} ta halqa sizning ovozingizdan, qolgani to‘ldirib ko‘rsatilgan.`
+    : 'Naqsh ovozingizdan chizilgan. Har halqa bitta dars: feruza ustozniki, oltin sizniki.';
+  go('sertifikat');
+}
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' && !calm) {
+    st.hover = 1;
+    st.px = (e.clientX - ((st.x + 1) / 2) * innerWidth) / st.k;
+    st.py = (((1 - st.hor) / 2) * innerHeight - e.clientY) / st.k;
+    st.mx = (e.clientX / innerWidth) * 2 - 1;
+    st.my = (e.clientY / innerHeight) * 2 - 1;
+  }
+});
+const site = $('site'),
+  secs = [...site.querySelectorAll('section')];
+const onscroll_ = () => {
+  let i = 0;
+  while (i < secs.length - 1 && secs[i + 1].offsetTop <= site.scrollTop + 1) i++;
+  const a = secs[i].offsetTop,
+    b = secs[i + 1]?.offsetTop ?? a + 1;
+  st.scene = Math.min(secs.length - 1, i + (site.scrollTop - a) / (b - a));
+  const near = Math.round(st.scene);
+  document.querySelectorAll('nav a').forEach((l) => l.setAttribute('aria-current', l.hash === '#' + secs[near].id));
+};
+site.addEventListener('scroll', onscroll_, { passive: true });
+document.querySelectorAll('nav a,.jump').forEach(
+  (l) =>
+    (l.onclick = (e) => {
+      e.preventDefault();
+      if (st.step !== 'sayt') {
+        off();
+        go('sayt');
+      }
+      document.querySelector(l.getAttribute('href')).scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+    }),
+);
+const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('in', e.isIntersecting)), {
+  root: site,
+  threshold: 0.3,
+});
+secs.forEach((x) => io.observe(x));
+const paintTheme = (t) => {
+  theme = THEMES[t] ? t : 'iliq';
+  document.documentElement.style.setProperty('--bg', THEMES[theme].bg);
+  document.querySelectorAll('[name=fon]').forEach((i) => (i.checked = i.value === theme));
+  keep('sl-fon', theme);
+};
+$('fon').innerHTML =
+  '<legend>Fon</legend>' +
+  Object.entries(THEMES)
+    .map(
+      ([k, t]) =>
+        `<label><input type="radio" name="fon" value="${k}"><i style="background:linear-gradient(rgb(${t.top.map((v) => (v * 255 * 1.25) | 0)}),rgb(${t.glow.map((v) => (v * 255 * 1.5) | 0)}))"></i><span>${t.name}</span></label>`,
+    )
+    .join('');
+$('fon').onchange = (e) => paintTheme(e.target.value);
+paintTheme(keep('sl-fon') || 'iliq');
+go('sayt');
+onscroll_();
+// A page reload keeps the participant and the finished lessons
+try {
+  participant = JSON.parse(keep('sl-p'));
+  results = JSON.parse(keep('sl-r')) || [];
+} catch {
+  participant = null;
+}
+if (participant) {
+  reg.ok = true;
+  $('ism').value = participant.fullName;
+  L = Math.min(4, results.length);
+}
+if (!gl) {
+  $('ltip').textContent = 'Bu qurilmada 3D tasvir ochilmadi, dars ishlayveradi.';
+  setInterval(() => tick(0.05), 50);
+} else {
+  P = mk(VS, FS);
+  B = mk(BV, BF);
+  EV = gl.createVertexArray();
+  tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, COLS, BANDS, 0, gl.RG, gl.UNSIGNED_BYTE, spec);
+  for (const [k, v] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+    [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+  fetch('/scene/registon.bin')
+    .then((r) => r.arrayBuffer())
+    .then((b) => {
+      const n = b.byteLength / 8,
+        [a, c] = tiles(n);
+      VA = gl.createVertexArray();
+      gl.bindVertexArray(VA);
+      const bind = (d, f) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+        f();
+      };
+      bind(b, () => {
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, true, 8, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 8, 6);
+      });
+      [a, c].forEach((d, i) =>
+        bind(d, () => {
+          gl.enableVertexAttribArray(2 + i);
+          gl.vertexAttribPointer(2 + i, 2, gl.UNSIGNED_SHORT, true, 0, 0);
+        }),
+      );
+      N = n;
+    });
+  requestAnimationFrame(frame);
+}

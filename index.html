@@ -1,17 +1,284 @@
 <!doctype html>
-<html lang="en">
+<html lang="uz">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
+    <title>Shadowlinguist</title>
+    <meta
+      name="description"
+      content="Shadowlinguist: ingliz tilidagi nutqni ustoz ortidan takrorlab o‘rganish. M. Zafarovaning PhD tadqiqoti uchun."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="ShadowLinguist - PhD Research Platform for developing speaking skills using the Shadowing method. By M. Zafarova." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-    <title>ShadowLinguist — Shadowing Method Research Platform</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500&display=swap" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <canvas id="c" aria-hidden="true"></canvas>
+    <div id="site" class="on" tabindex="-1">
+      <section id="bosh" class="hero">
+        <div class="txt">
+          <h1><span>Eshiting.</span> <span>Qaytaring.</span></h1>
+          <p>
+            Ingliz tilidagi nutqni ustoz ortidan takrorlab o‘rganasiz. Ustoz ovozi Registonni yoritadi, sizning
+            ovozingiz uning suvdagi aksini.
+          </p>
+          <div class="row">
+            <button class="main go">Darsni boshlash</button><a class="quiet jump" href="#usul">Usul haqida</a>
+          </div>
+        </div>
+      </section>
+      <section id="usul">
+        <div class="txt">
+          <h2>Ustoz aytadi, shogird ortidan qaytaradi</h2>
+          <p>
+            Darsimiz tartibi shunday: avval nutqni matnsiz, xohlagancha eshitasiz. Keyin eslab qolganingizni ustoz
+            ohangida qaytarasiz. Maqom san’ati ham asosan ustozdan shogirdga og‘zaki o‘tib kelgan.<a
+              class="ref"
+              href="#manba"
+              aria-label="1-manba"
+              >1</a
+            >
+          </p>
+          <div class="fact">
+            <h3>Shadowing bilan farqi</h3>
+            <p>
+              Klassik shadowingda nutq so‘zlovchi bilan deyarli bir vaqtda takrorlanadi.<a
+                class="ref"
+                href="#manba"
+                aria-label="2-manba"
+                >2</a
+              >
+              Uning talaffuzga ta’siri o‘rganilgan<a class="ref" href="#manba" aria-label="3-manba">3</a>, lekin u
+              natijalar bizning usulga tegishli emas. Biz shu g‘oyadan boshlab, takrorlashni eshitishdan keyinga
+              qo‘ydik.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="dars-yoli">
+        <div class="txt">
+          <h2>Bitta dars, to‘rt qadam</h2>
+          <ol class="four">
+            <li>
+              <h3>Eshitasiz</h3>
+              <p>Matn yashirin. Xohlagancha qayta eshitasiz.</p>
+            </li>
+            <li>
+              <h3>Qaytarasiz</h3>
+              <p>Eslab qolganingizni mikrofonga aytasiz.</p>
+            </li>
+            <li>
+              <h3>Baho olasiz</h3>
+              <p>Ovozingiz ustoznikiga solishtiriladi, matn ochiladi.</p>
+            </li>
+            <li>
+              <h3>Koshin yig‘asiz</h3>
+              <p>Koshin obidalarni bezaydigan naqshli plitka. Har dars bitta koshin, beshtasi sertifikat.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section id="tadqiqot">
+        <div class="txt">
+          <h2>PhD tadqiqoti uchun yaratilgan</h2>
+          <p>
+            Platforma M. Zafarovaning tadqiqotiga xizmat qiladi. Har bir mashg‘ulotda necha marta eshitilgani, yozilgan
+            ovoz va natija saqlanadi.
+          </p>
+          <dl>
+            <div>
+              <dt>Muassasa</dt>
+              <dd class="todo">keyin yoziladi</dd>
+            </div>
+            <div>
+              <dt>Ilmiy rahbar</dt>
+              <dd class="todo">keyin yoziladi</dd>
+            </div>
+            <div>
+              <dt>Mavzu</dt>
+              <dd class="todo">keyin yoziladi</dd>
+            </div>
+            <div>
+              <dt>Qatnashchilar</dt>
+              <dd class="todo">keyin yoziladi</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section id="boshlash" class="end">
+        <div class="txt">
+          <h2>Endi navbat sizga</h2>
+          <button class="main go">Darsni boshlash</button>
+        </div>
+        <footer id="manba">
+          <p>1. <a href="https://ich.unesco.org/en/RL/shashmaqom-music-00089">UNESCO, Shashmaqom music</a></p>
+          <p>
+            2.
+            <a href="https://link.springer.com/content/pdf/10.1186/s40862-017-0039-6.pdf"
+              >Sumiyoshi va Svetanant, 2017 (Lambert, 1992 ta’rifi)</a
+            >
+          </p>
+          <p>
+            3.
+            <a href="https://www.benjamins.com/catalog/jslp.3.1.02foo"
+              >Foote va McDonough, 2017, Journal of Second Language Pronunciation 3(1), 34–56</a
+            >
+          </p>
+          <p>
+            Registon surati asosi: <a href="https://www.flickr.com/photos/fran001/18711953642">Francisco Anzola</a>,
+            <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
+          </p>
+        </footer>
+      </section>
+    </div>
+    <header>
+      <button id="home" class="logo">Shadowlinguist</button>
+      <nav aria-label="Bo‘limlar">
+        <a href="#usul">Usul</a><a href="#dars-yoli">Dars</a><a href="#tadqiqot">Tadqiqot</a>
+      </nav>
+      <span class="dars" id="dars">1-dars</span>
+    </header>
+    <fieldset id="fon"></fieldset>
+    <main>
+      <section class="step" data-step="royxat">
+        <form class="reg" id="reg" novalidate>
+          <h1>Tanishib olaylik</h1>
+          <p>Har javobingiz Registonning bir qismini yoritadi.</p>
+          <label for="ism">Ism va familiya</label><input id="ism" autocomplete="name" required />
+          <div class="two">
+            <div><label for="guruh">Akademik guruh</label><input id="guruh" autocomplete="off" required /></div>
+            <fieldset>
+              <legend>Jins</legend>
+              <div class="seg">
+                <label><input type="radio" name="jins" value="a" /><span>Ayol</span></label
+                ><label><input type="radio" name="jins" value="e" /><span>Erkak</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <label for="email">Email (Gmail)</label
+          ><input id="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="exato" />
+          <div class="err" id="exato" role="alert"></div>
+          <fieldset>
+            <legend>Til darajasi</legend>
+            <div class="seg">
+              <label><input type="radio" name="daraja" value="i" /><span>Intermediate</span></label
+              ><label><input type="radio" name="daraja" value="u" /><span>Upper Intermediate</span></label>
+            </div>
+          </fieldset>
+          <label class="roz"
+            ><input type="checkbox" id="roz" /><span
+              >Ma’lumotlarim, ovoz yozuvlarim va natijalarim PhD tadqiqotida ishlatilishiga roziman</span
+            ></label
+          >
+          <button class="main" id="kodol" disabled>Kod olish</button>
+        </form>
+      </section>
+
+      <section class="step" data-step="kod">
+        <form class="reg" id="kodf" novalidate>
+          <h1>Emailingizga kelgan kod</h1>
+          <p><span id="kimga"></span> manziliga 4 raqamli kod boradi.</p>
+          <div class="digits" id="digits"></div>
+          <p class="note">Sinov versiyasida email hali yuborilmaydi. Istalgan 4 raqamni yozing.</p>
+          <button class="main" id="tasdiq" disabled>Tasdiqlash</button>
+          <div class="err" id="kxato" role="alert"></div>
+          <button type="button" class="quiet" id="ortga">Emailni o‘zgartirish</button>
+        </form>
+      </section>
+
+      <section class="step" data-step="tinglash">
+        <div class="head">
+          <h1>Ustozni tinglang</h1>
+          <p id="ltip">Matn yashirin. Xohlagancha eshiting.</p>
+        </div>
+        <div class="side">
+          <div class="data"><span class="num" id="cnt">0</span><span>marta eshitdingiz</span></div>
+        </div>
+        <div class="ctl">
+          <button class="round" id="play" aria-label="Tinglash">
+            <svg viewBox="0 0 24 24"><path id="pi" d="M8 4.5v15l11.5-7.5z" /></svg></button
+          ><button class="main" id="ready" disabled>Endi o‘zim aytaman</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="yozish">
+        <div class="head">
+          <h1>Endi siz ayting</h1>
+          <p id="rtip">Eslab qolganingizni ustoz ohangida qaytaring.</p>
+        </div>
+        <div class="side">
+          <div class="data">
+            <span class="num" id="clk">0:00</span><span id="rst" role="status">Gapirishingizni kutyapman</span>
+          </div>
+        </div>
+        <div class="ctl">
+          <button class="round" id="stop" aria-label="Yozishni yakunlash">
+            <svg viewBox="0 0 24 24"><path d="M6.5 6.5h11v11h-11z" /></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="step" data-step="natija">
+        <div class="head">
+          <h1 id="score">Ritm</h1>
+          <p id="stip"></p>
+          <p id="lc"></p>
+        </div>
+        <div class="side">
+          <p id="gap"></p>
+          <div id="det" role="status"></div>
+        </div>
+        <div class="ctl pair">
+          <button class="main" id="next">Koshinni olish</button><button class="quiet" id="redo">Qayta aytish</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="koshin">
+        <div class="head">
+          <h1 id="kt"></h1>
+          <p id="kp"></p>
+          <ul class="five" id="five"></ul>
+        </div>
+        <div class="ctl pair">
+          <button class="main" id="again">Keyingi dars</button
+          ><button class="quiet" id="cert">Sertifikat namunasi</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="sertifikat">
+        <div class="wrap">
+          <article class="paper" aria-label="Sertifikat">
+            <div id="seal"></div>
+            <div class="body">
+              <h1>Sertifikat</h1>
+              <p class="who" id="cn"></p>
+              <p>Shadowlinguist dasturining 5 ta darsini tugatdi: ustozni eshitdi va uning ohangida qaytardi.</p>
+              <dl>
+                <div>
+                  <dd id="c1"></dd>
+                  <dt>O‘rtacha ritm</dt>
+                </div>
+                <div>
+                  <dd id="c2"></dd>
+                  <dt>Eshitish soni</dt>
+                </div>
+                <div>
+                  <dd id="c3"></dd>
+                  <dt>Sana</dt>
+                </div>
+              </dl>
+              <div class="sign">
+                <span>M. Zafarova<br />PhD tadqiqoti</span><span class="line">Imzo</span>
+              </div>
+            </div>
+            <p class="cap" id="cap"></p>
+          </article>
+          <div class="under">
+            <button class="main" id="restart">Boshidan ko‘rish</button><button class="quiet" id="cback">Orqaga</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/site/main.js"></script>
   </body>
 </html>

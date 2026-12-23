@@ -42,12 +42,22 @@ const integer = (value, name, min, max) => {
   return value;
 };
 
+// A score this version does not measure is stored as null, never as a guess.
+const optionalScore = (value, name) => (value == null ? null : integer(value, name, 0, 100));
+
+const email = (value) => {
+  const clean = text(value, 'email', 254);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) throw new RequestError(400, 'Invalid email');
+  return clean;
+};
+
 const register = async ({ db, notify }, form) => {
   const values = [
     text(form.fullName, 'fullName', 120),
     text(form.academicGroup, 'academicGroup', 60),
     oneOf(form.languageLevel, 'languageLevel', LEVELS),
     oneOf(form.gender, 'gender', GENDERS),
+    email(form.email),
   ];
   if (form.consent !== true) throw new RequestError(400, 'Consent is required');
 
@@ -58,8 +68,8 @@ const register = async ({ db, notify }, form) => {
 
   const token = randomBytes(32).toString('hex');
   const { rows } = await db.query(
-    `insert into participants (full_name, academic_group, language_level, gender, token_hash)
-     values ($1, $2, $3, $4, $5) returning id`,
+    `insert into participants (full_name, academic_group, language_level, gender, email, token_hash)
+     values ($1, $2, $3, $4, $5, $6) returning id`,
     [...values, sha256(token)],
   );
 
@@ -96,14 +106,15 @@ const saveAttempt = async ({ db }, details, recording) => {
     attemptId,
     participantId,
     integer(details.lessonId, 'lessonId', 1, 1000),
-    integer(scores.pronunciation, 'pronunciation', 0, 100),
-    integer(scores.fluency, 'fluency', 0, 100),
+    optionalScore(scores.pronunciation, 'pronunciation'),
+    optionalScore(scores.fluency, 'fluency'),
     integer(scores.rhythm, 'rhythm', 0, 100),
-    integer(scores.overall, 'overall', 0, 100),
+    optionalScore(scores.overall, 'overall'),
     text(details.scoringMethod, 'scoringMethod', 40),
     duration,
     oneOf(recording.type, 'recording type', MIME_TYPES),
     Buffer.from(await recording.arrayBuffer()),
+    integer(details.listenCount, 'listenCount', 0, 10_000),
   ];
 
   // The browser retries with the same id, so an attempt that is already saved is a success.
@@ -120,8 +131,8 @@ const saveAttempt = async ({ db }, details, recording) => {
   await db.query(
     `with attempt as (
        insert into attempts (id, participant_id, lesson_id, pronunciation, fluency, rhythm, overall,
-                             scoring_method, duration_seconds)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                             scoring_method, duration_seconds, listen_count)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12)
        on conflict (id) do nothing
        returning id
      )

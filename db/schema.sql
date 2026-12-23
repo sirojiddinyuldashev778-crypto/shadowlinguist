@@ -10,6 +10,7 @@ create table participants (
   academic_group text not null check (char_length(academic_group) between 1 and 60),
   language_level text not null check (language_level in ('Intermediate', 'Upper Intermediate')),
   gender text not null check (gender in ('male', 'female')),
+  email text check (char_length(email) between 3 and 254),
   consent_at timestamptz not null default now(),
   token_hash text not null
 );
@@ -21,13 +22,16 @@ create table attempts (
   participant_id uuid not null references participants (id) on delete cascade,
   created_at timestamptz not null default now(),
   lesson_id integer not null check (lesson_id between 1 and 1000),
-  pronunciation smallint not null check (pronunciation between 0 and 100),
-  fluency smallint not null check (fluency between 0 and 100),
+  -- Null means that the scoring method does not measure it.
+  pronunciation smallint check (pronunciation between 0 and 100),
+  fluency smallint check (fluency between 0 and 100),
   rhythm smallint not null check (rhythm between 0 and 100),
-  overall smallint not null check (overall between 0 and 100),
-  -- How the scores were made. 'heuristic-v1' does not recognise speech.
+  overall smallint check (overall between 0 and 100),
+  -- How the scores were made. 'heuristic-v1' and 'rhythm-loudness-v1' do not recognise speech.
   scoring_method text not null,
-  duration_seconds numeric(7, 1) check (duration_seconds >= 0)
+  duration_seconds numeric(7, 1) check (duration_seconds >= 0),
+  -- How many times the learner heard the lesson before this attempt.
+  listen_count integer check (listen_count >= 0)
 );
 
 create index attempts_participant_idx on attempts (participant_id, lesson_id, created_at);

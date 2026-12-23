@@ -24,12 +24,12 @@ const post = async (init) => {
   const response = await handleStudyRequest({ db, notify: (text) => notify(text) }, request);
   return { status: response.status, body: await response.json() };
 };
-const person = { fullName: "O'g'iloy <b>", academicGroup: '101', languageLevel: 'Intermediate', gender: 'female', consent: true };
+const person = { fullName: "O'g'iloy <b>", academicGroup: '101', languageLevel: 'Intermediate', gender: 'female', email: 'a@example.com', consent: true };
 const register = (changes) => post({ body: JSON.stringify({ ...person, ...changes }) });
 const attempt = (participant, changes, audio = new Blob(['sound'], { type: 'audio/webm' })) => {
   const body = new FormData();
   body.append('details', JSON.stringify({
-    ...participant, attemptId: randomUUID(), lessonId: 1, durationSeconds: 9.5, scoringMethod: 'heuristic-v1',
+    ...participant, attemptId: randomUUID(), lessonId: 1, durationSeconds: 9.5, listenCount: 3, scoringMethod: 'heuristic-v1',
     scores: { pronunciation: 70, fluency: 80, rhythm: 90, overall: 80 }, ...changes,
   }));
   if (audio) body.append('recording', audio, 'recording');
@@ -53,7 +53,7 @@ test('registration survives a Telegram failure', options, async () => {
 });
 
 test('invalid registrations are refused', options, async () => {
-  for (const bad of [{ consent: false }, { fullName: ' ' }, { fullName: 'a\0b' }, { gender: 'x' }, { languageLevel: 'C2' }]) {
+  for (const bad of [{ consent: false }, { fullName: ' ' }, { fullName: 'a\0b' }, { gender: 'x' }, { languageLevel: 'C2' }, { email: 'a@b' }]) {
     assert.equal((await register(bad)).status, 400);
   }
   assert.equal((await post({ body: 'not json' })).status, 400);
@@ -92,4 +92,13 @@ test('invalid attempts are refused and nothing is stored', options, async () => 
   assert.equal((await attempt(participant, {}, new Blob([new Uint8Array(4194305)], { type: 'audio/webm' }))).status, 413);
   const { rows } = await db.query('select count(*)::int as n from attempts where participant_id = $1', [participant.participantId]);
   assert.equal(rows[0].n, 0);
+});
+
+test('scores that were not measured are stored as null, with the listen count', options, async () => {
+  const { body } = await register();
+  const attemptId = randomUUID();
+  assert.equal((await attempt(body, { attemptId, scores: { rhythm: 61 }, scoringMethod: 'rhythm-loudness-v1' })).status, 200);
+  const { rows } = await db.query('select pronunciation, fluency, overall, rhythm, listen_count from attempts where id = $1', [attemptId]);
+  assert.deepEqual(rows[0], { pronunciation: null, fluency: null, overall: null, rhythm: 61, listen_count: 3 });
+  assert.equal((await attempt(body, { listenCount: undefined })).status, 400);
 });
