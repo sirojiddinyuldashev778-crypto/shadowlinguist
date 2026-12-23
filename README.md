@@ -1,16 +1,30 @@
-# React + Vite
+# ShadowLinguist
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A research platform for practising English speaking with the shadowing method
+(PhD project, M. Zafarova). Students register, record themselves in 5 lessons,
+and get scores and a certificate.
 
-Currently, two official plugins are available:
+- `src/`: the React app (Vite)
+- `api/study.js`, `server/`: the Vercel Function that saves registrations, scores and recordings
+- `db/schema.sql`: the PostgreSQL tables
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Setup
 
-## React Compiler
+1. Create a PostgreSQL database and run `psql "$DATABASE_URL" -f db/schema.sql`.
+2. Set the variables from `.env.example` in Vercel. Redeploy after changing them.
+3. Deploy the repository, not the built `dist` folder: `dist` alone has no API, so nothing is saved.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
 
-## Expanding the ESLint configuration
+```
+npm install
+npm run dev      # the app only, without the API
+npm run build
+TEST_DATABASE_URL=postgres://... npm test   # needs an empty scratch database
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Scores
+
+`attempts.scoring_method` says how a row was scored. `heuristic-v1` estimates scores from
+word length, timing and volume. It does not recognise speech, so it is not a measure of pronunciation.
+`fallback-undecoded` rows are placeholders: the browser could not read the recording.

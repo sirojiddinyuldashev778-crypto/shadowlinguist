@@ -8,10 +8,11 @@ import CompletionCertificate from './CompletionCertificate';
 import { lessonsMale, lessonsFemale } from '../../data/lessons';
 import { lessonsVideo } from '../../data/lessonsVideo';
 
-const Workspace = ({ onLogout, gender, studentName, languageLevel, globalLang, setGlobalLang }) => {
+const Workspace = ({ participant, onLogout, gender, studentName, languageLevel, globalLang, setGlobalLang }) => {
   const [currentLessonIndex, setCurrentLessonIndex] = useState(0);
   const [isSubmitReady, setIsSubmitReady] = useState(false);
   const [recordedAudioBlob, setRecordedAudioBlob] = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
   const [showAIFeedback, setShowAIFeedback] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [showCertificate, setShowCertificate] = useState(false);
@@ -27,6 +28,7 @@ const Workspace = ({ onLogout, gender, studentName, languageLevel, globalLang, s
   const handleRecordingComplete = (blob) => {
     if (blob) {
       setRecordedAudioBlob(blob);
+      setAttemptId(crypto.randomUUID());
       setIsSubmitReady(true);
     } else {
       setRecordedAudioBlob(null);
@@ -130,6 +132,8 @@ const Workspace = ({ onLogout, gender, studentName, languageLevel, globalLang, s
           onContinue={handleNextLesson} 
           onRetry={handleRetry}
           isLastLesson={currentLessonIndex === lessons.length - 1}
+          participant={participant}
+          attemptId={attemptId}
           audioBlob={recordedAudioBlob}
           lessonText={currentLesson.en}
           lessonData={currentLesson}

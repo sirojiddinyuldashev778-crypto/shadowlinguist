@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Mic, Activity, AudioLines, ArrowRight, CheckCircle2, AlertTriangle, RotateCcw, Volume2, X } from 'lucide-react';
+import { saveAttempt } from '../../utils/studyApi';
 
 // Simulated AI: Analyze audio blob using Web Audio API for real metrics
 const analyzeAudio = async (audioBlob, lessonText) => {
@@ -8,6 +9,7 @@ const analyzeAudio = async (audioBlob, lessonText) => {
   let audioDuration = 0;
   let avgAmplitude = 0;
   let silenceRatio = 0;
+  let audioDecoded = true;
   
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -34,7 +36,9 @@ const analyzeAudio = async (audioBlob, lessonText) => {
     
     audioCtx.close();
   } catch (e) {
-    // Fallback values
+    console.error('Decoding the recording failed', e);
+    // Fallback values, saved under a separate scoring method
+    audioDecoded = false;
     audioDuration = 3;
     avgAmplitude = 0.1;
     silenceRatio = 0.3;
@@ -151,6 +155,7 @@ const analyzeAudio = async (audioBlob, lessonText) => {
     wordAnalysis,
     feedbackTips,
     metrics: {
+      audioDecoded,
       audioDuration: audioDuration.toFixed(1),
       expectedDuration: expectedDuration.toFixed(1),
       wordsDetected: words.length,
@@ -202,11 +207,31 @@ const getErrorTip = (word) => {
 };
 
 
-const AIFeedbackModal = ({ onContinue, onRetry, isLastLesson, audioBlob, lessonText, lessonData, globalLang }) => {
+const AIFeedbackModal = ({ onContinue, onRetry, isLastLesson, participant, attemptId, audioBlob, lessonText, lessonData, globalLang }) => {
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [activeTab, setActiveTab] = useState('scores'); // 'scores', 'details', 'transcript'
   const [hoveredWord, setHoveredWord] = useState(null);
+  const [saveStatus, setSaveStatus] = useState('saving'); // 'saving', 'saved', 'failed'
+
+  const save = useCallback(async (result) => {
+    setSaveStatus('saving');
+    try {
+      await saveAttempt({
+        participant,
+        attemptId,
+        lessonId: lessonData.id,
+        audioBlob,
+        scores: result.scores,
+        audioDecoded: result.metrics.audioDecoded,
+        durationSeconds: result.metrics.audioDecoded ? Number(result.metrics.audioDuration) : null,
+      });
+      setSaveStatus('saved');
+    } catch (error) {
+      console.error('Saving the attempt failed', error);
+      setSaveStatus('failed');
+    }
+  }, [participant, attemptId, lessonData, audioBlob]);
 
   useEffect(() => {
     if (!audioBlob || !lessonText) {
@@ -225,17 +250,21 @@ const AIFeedbackModal = ({ onContinue, onRetry, isLastLesson, audioBlob, lessonT
     }
     
     // Real analysis with Web Audio API
+    let cancelled = false;
     const doAnalysis = async () => {
       // Simulate the feeling of AI processing
       await new Promise(r => setTimeout(r, 1500));
       
       const result = await analyzeAudio(audioBlob, lessonText);
+      if (cancelled) return;
       setAnalysisResult(result);
       setIsAnalyzing(false);
+      save(result);
     };
     
     doAnalysis();
-  }, [audioBlob, lessonText]);
+    return () => { cancelled = true; };
+  }, [audioBlob, lessonText, save]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -442,18 +471,32 @@ const AIFeedbackModal = ({ onContinue, onRetry, isLastLesson, audioBlob, lessonT
                 </div>
               ) : null}
 
+              {/* Save status */}
+              <div className="mb-4 text-center text-sm" role="status">
+                {saveStatus === 'saving' && <span className="text-gray-500">Saving your recording...</span>}
+                {saveStatus === 'saved' && <span className="text-green-700">Recording and scores saved.</span>}
+                {saveStatus === 'failed' && (
+                  <span className="text-red-500">
+                    Your recording was not saved. Check your internet connection.{' '}
+                    <button onClick={() => save(analysisResult)} className="font-bold cursor-pointer">Try again</button>
+                  </span>
+                )}
+              </div>
+
               {/* Action Buttons */}
               <div className="flex gap-3">
                 <button
                   onClick={onRetry}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3.5 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2"
+                  disabled={saveStatus === 'saving'}
+                  className="flex-1 disabled:opacity-70 disabled:cursor-not-allowed bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3.5 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2"
                 >
                   <RotateCcw size={18} />
                   Retry
                 </button>
                 <button
+                  disabled={saveStatus !== 'saved'}
                   onClick={() => onContinue(analysisResult?.scores)}
-                  className="flex-1 bg-gray-900 hover:bg-black text-white font-bold py-3.5 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 hover:-translate-y-0.5 shadow-lg shadow-black/20"
+                  className="flex-1 disabled:opacity-70 disabled:cursor-not-allowed bg-gray-900 hover:bg-black text-white font-bold py-3.5 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 hover:-translate-y-0.5 shadow-lg shadow-black/20"
                 >
                   {isLastLesson ? "Complete & Get Certificate" : "Next Lesson"}
                   <ArrowRight size={18} />

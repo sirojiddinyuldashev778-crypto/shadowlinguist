@@ -8,10 +8,12 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userGender, setUserGender] = useState('');
   const [studentName, setStudentName] = useState('');
+  const [participant, setParticipant] = useState(null);
   const [languageLevel, setLanguageLevel] = useState('');
   const [globalLang, setGlobalLang] = useState('UZ');
 
-  const handleLogin = (gender, fullName, level) => {
+  const handleLogin = (gender, fullName, level, newParticipant) => {
+    setParticipant(newParticipant);
     setUserGender(gender);
     setStudentName(fullName);
     setLanguageLevel(level);
@@ -22,11 +24,12 @@ function App() {
     setIsLoggedIn(false);
     setUserGender('');
     setStudentName('');
+    setParticipant(null);
   };
 
   // If logged in, show the main Workspace
   if (isLoggedIn) {
-    return <Workspace onLogout={handleLogout} gender={userGender} studentName={studentName} languageLevel={languageLevel} globalLang={globalLang} setGlobalLang={setGlobalLang} />;
+    return <Workspace participant={participant} onLogout={handleLogout} gender={userGender} studentName={studentName} languageLevel={languageLevel} globalLang={globalLang} setGlobalLang={setGlobalLang} />;
   }
 
   // Otherwise, show the Landing/Auth page

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User, GraduationCap, Languages, ArrowRight, Loader2, CheckCircle2 } from 'lucide-react';
-import { sendDataToTelegram } from '../utils/telegram';
+import { registerParticipant } from '../utils/studyApi';
 
 const AuthForm = ({ onLogin }) => {
   const [formData, setFormData] = useState({
@@ -9,6 +9,7 @@ const AuthForm = ({ onLogin }) => {
     languageLevel: '',
     gender: ''
   });
+  const [consent, setConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -21,11 +22,11 @@ const AuthForm = ({ onLogin }) => {
     setIsSubmitting(true);
     
     try {
-      await sendDataToTelegram(formData);
+      const participant = await registerParticipant({ ...formData, consent });
       setIsSuccess(true);
       setTimeout(() => {
         setIsSuccess(false);
-        if (onLogin) onLogin(formData.gender, formData.fullName, formData.languageLevel);
+        if (onLogin) onLogin(formData.gender, formData.fullName, formData.languageLevel, participant);
       }, 2000); // Wait 2s to show success message before redirecting
       setFormData({ fullName: '', academicGroup: '', languageLevel: '' });
     } catch (error) {
@@ -139,6 +140,18 @@ const AuthForm = ({ onLogin }) => {
                 </div>
               </div>
             </div>
+
+            <label className="flex items-start gap-3 text-sm text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                name="consent"
+                required
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span>I agree that my details, voice recordings and scores will be stored and used for this PhD research.</span>
+            </label>
 
             <button 
               type="submit" 

@@ -24,7 +24,7 @@ const ActionPanel = ({ onRecordingComplete }) => {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setPermissionDenied(false);
       
-      const mediaRecorder = new MediaRecorder(stream);
+      const mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 64000 });
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -35,7 +35,7 @@ const ActionPanel = ({ onRecordingComplete }) => {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || 'audio/webm' });
         const url = URL.createObjectURL(audioBlob);
         setRecordedAudioUrl(url);
         setHasRecorded(true);
