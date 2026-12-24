@@ -1,5 +1,11 @@
 import './site.css';
-import { registerParticipant, saveAttempt } from './studyApi.js';
+import qrcode from 'qrcode-generator';
+import { LESSONS, wordsOf } from '../data/course.js';
+import { createExercises } from './mashq.js';
+import { createResults } from './natijalar.js';
+import { issueCertificate, registerParticipant, saveAttempt, scoreSpeech } from './studyApi.js';
+import { exerciseFor, weakest } from './tovushlar.js';
+import { speechFrom } from './wav.js';
 
 const $ = (i) => document.getElementById(i),
   calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -212,180 +218,6 @@ const mixT = {
   line: [...THEMES.iliq.line],
   gh: [...THEMES.iliq.gh],
 };
-const DARS = [
-  {
-    t: 'Our journey to the historic city was absolutely fascinating. We stayed in a remarkable hotel near the ancient ruins and explored the narrow cobblestone streets.',
-    w: [
-      [0.22, 0.49],
-      [0.49, 0.99],
-      [0.99, 1.15],
-      [1.15, 1.25],
-      [1.25, 1.87],
-      [1.87, 2.32],
-      [2.32, 2.55],
-      [2.55, 3.24],
-      [3.24, 4.34],
-      [4.74, 4.89],
-      [4.89, 5.36],
-      [5.36, 5.53],
-      [5.53, 5.61],
-      [5.61, 6.35],
-      [6.35, 6.94],
-      [6.94, 7.14],
-      [7.14, 7.29],
-      [7.29, 7.78],
-      [7.78, 8.35],
-      [8.35, 8.47],
-      [8.47, 9.04],
-      [9.04, 9.13],
-      [9.13, 9.59],
-      [9.59, 10.48],
-      [10.48, 11.17],
-    ],
-    e: [
-      [4, 'u', 'his-TOR-ic'],
-      [8, 't', 'FAS-ci-na-ting'],
-      [13, 'u', 're-MARK-a-ble'],
-      [23, 't', 'COB-ble-stone'],
-    ],
-  },
-  {
-    t: "To succeed in today's competitive job market, you need to possess a wide range of practical skills. Employers always look for candidates who show great determination.",
-    w: [
-      [0.27, 0.43],
-      [0.43, 1.04],
-      [1.04, 1.22],
-      [1.22, 1.72],
-      [1.72, 2.4],
-      [2.4, 2.71],
-      [2.71, 3.43],
-      [3.63, 3.81],
-      [3.81, 4.01],
-      [4.01, 4.13],
-      [4.13, 4.58],
-      [4.58, 4.65],
-      [4.65, 5.09],
-      [5.09, 5.47],
-      [5.47, 5.54],
-      [5.54, 6.14],
-      [6.14, 6.83],
-      [7.34, 8.04],
-      [8.04, 8.48],
-      [8.48, 8.68],
-      [8.68, 8.82],
-      [8.82, 9.55],
-      [9.55, 9.69],
-      [9.69, 10.0],
-      [10.0, 10.37],
-      [10.37, 11.56],
-    ],
-    e: [
-      [4, 'u', 'com-PET-i-tive'],
-      [10, 't', 'pos-SESS'],
-      [25, 'u', 'de-ter-mi-NA-tion'],
-    ],
-  },
-  {
-    t: 'Environmental protection is an urgent global issue. We must reduce greenhouse gas emissions and invest in renewable energy sources before it is too late.',
-    w: [
-      [0.34, 1.18],
-      [1.18, 1.96],
-      [1.96, 2.11],
-      [2.11, 2.45],
-      [2.45, 2.78],
-      [2.78, 3.18],
-      [3.18, 3.71],
-      [4.37, 4.52],
-      [4.52, 4.85],
-      [4.85, 5.29],
-      [5.29, 6.04],
-      [6.04, 6.39],
-      [6.39, 7.07],
-      [7.07, 7.17],
-      [7.17, 7.71],
-      [7.71, 7.85],
-      [7.85, 8.46],
-      [8.46, 8.84],
-      [8.84, 9.43],
-      [9.43, 9.86],
-      [9.86, 9.99],
-      [9.99, 10.09],
-      [10.09, 10.42],
-      [10.42, 10.92],
-    ],
-    e: [
-      [0, 'u', 'en-vi-ron-MEN-tal'],
-      [10, 'u', 'GREEN-house'],
-      [12, 't', 'e-MIS-sions'],
-    ],
-  },
-  {
-    t: 'Modern technological advancements have completely revolutionized the way we communicate. Artificial intelligence is now being integrated into almost every aspect of our daily lives.',
-    w: [
-      [0.25, 0.8],
-      [0.8, 1.65],
-      [1.65, 2.53],
-      [2.53, 2.7],
-      [2.7, 3.3],
-      [3.3, 4.25],
-      [4.25, 4.36],
-      [4.36, 4.59],
-      [4.59, 4.81],
-      [4.81, 5.81],
-      [6.27, 6.97],
-      [6.97, 7.8],
-      [7.8, 7.93],
-      [7.93, 8.19],
-      [8.19, 8.53],
-      [8.53, 9.22],
-      [9.22, 9.59],
-      [9.59, 10.01],
-      [10.01, 10.29],
-      [10.29, 10.89],
-      [10.89, 10.99],
-      [10.99, 11.12],
-      [11.12, 11.56],
-      [11.56, 12.26],
-    ],
-    e: [
-      [1, 'u', 'tech-no-LOG-i-cal'],
-      [2, 't', 'ad-VANCE-ments'],
-      [10, 't', 'ar-ti-FI-cial'],
-    ],
-  },
-  {
-    t: 'Building a strong community requires mutual respect and understanding among its members. We should encourage everyone to participate actively in local events.',
-    w: [
-      [0.29, 0.73],
-      [0.73, 0.76],
-      [0.76, 1.16],
-      [1.16, 1.87],
-      [1.87, 2.5],
-      [2.5, 2.99],
-      [2.99, 3.63],
-      [3.63, 3.74],
-      [3.74, 4.53],
-      [4.53, 4.8],
-      [4.8, 4.98],
-      [4.98, 5.65],
-      [6.07, 6.22],
-      [6.22, 6.5],
-      [6.5, 7.16],
-      [7.16, 7.69],
-      [7.69, 7.81],
-      [7.81, 8.6],
-      [8.6, 9.24],
-      [9.24, 9.41],
-      [9.41, 9.81],
-      [9.81, 10.39],
-    ],
-    e: [
-      [3, 'u', 'com-MU-ni-ty'],
-      [5, 't', 'MU-tu-al'],
-      [17, 'u', 'par-TIC-i-pate'],
-    ],
-  },
-];
 const marks = new Float32Array(16);
 let L = 0,
   results = [];
@@ -438,6 +270,8 @@ function scenes() {
         { k: W / 1.7, y: 0.58, x: 0.5, t: 0 },
       ];
 }
+// Steps that are a page of text over a dimmed picture
+const PAGES = ['mashq', 'natijalar'];
 function view() {
   const wide = W >= 900,
     s = st.step; // returns size, horizon, x, tile
@@ -465,7 +299,7 @@ function view() {
     k = wide ? H * 0.4 : Math.min(W * 0.5, H * 0.27);
     y = wide ? 0.46 : 0.56;
   }
-  if (s === 'sertifikat') {
+  if (s === 'sertifikat' || PAGES.includes(s)) {
     k = Math.max(W, H) * 0.9;
     y = 0.5;
   }
@@ -514,7 +348,7 @@ function draw(t, dt) {
     st.ghost,
     { sayt: 0.6, royxat: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
       st.step
-    ],
+    ] ?? 0.2,
     2,
     dt,
   );
@@ -540,7 +374,7 @@ function draw(t, dt) {
     f('uGhost', st.ghost);
     f('uCalm', calm ? 0 : 1);
     f('uX', st.x);
-    f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' ? 0.28 : 1, 3, dt)));
+    f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' || PAGES.includes(st.step) ? 0.28 : 1, 3, dt)));
     f('uFa', st.fa);
     f('uStars', st.step === 'sayt' ? 1 : 0.6);
     const v = (n, a) => u[n] && gl.uniform3f(u[n], ...a);
@@ -589,8 +423,8 @@ let count = 0,
   col = 0;
 const keep = (k, v) => {
   try {
-    v === undefined ? null : sessionStorage.setItem(k, v);
-    return sessionStorage.getItem(k);
+    v === undefined ? null : localStorage.setItem(k, v);
+    return localStorage.getItem(k);
   } catch {
     return null;
   }
@@ -625,7 +459,8 @@ let micNode = null,
   floor = 0.006;
 // The learner's recording, kept only when the lesson step is finished
 let recorder = null,
-  recStart = 0;
+  recStart = 0,
+  heardAt = 0;
 function startRecorder() {
   if (!window.MediaRecorder) return;
   const type = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t));
@@ -638,9 +473,10 @@ function takeRecording() {
   const r = recorder;
   recorder = null;
   if (!r || r.state === 'inactive') return Promise.resolve(null);
-  const seconds = Math.round((performance.now() - recStart) / 100) / 10;
+  const seconds = Math.round((performance.now() - recStart) / 100) / 10,
+    speechAt = Math.max(0, (heardAt - recStart) / 1000 - 0.5);
   return new Promise((done) => {
-    r.ondataavailable = (e) => done({ blob: e.data, seconds });
+    r.ondataavailable = (e) => done({ blob: e.data, seconds, speechAt });
     r.stop();
   });
 }
@@ -846,6 +682,7 @@ function tick(dt) {
       floor = Math.max(0.002, e < floor ? e : floor + (e - floor) * 0.02);
       if (demo ? now - t0 > 0.3 : speech) {
         heard = 1;
+        heardAt = performance.now();
         t0 = now;
         col = 0;
         if (!demo) $('rst').textContent = 'Yozilmoqda';
@@ -912,6 +749,8 @@ function finish() {
   st.q = 1.1;
   st.p = 1.1;
   const r = rhythm();
+  said = null;
+  assessing = '';
   $('score').textContent = 'Ritm ' + r + '% mos';
   $('stip').textContent = demo
     ? 'Bu namuna ovoz natijasi. O‘z ovozingiz uchun brauzerda oching.'
@@ -970,6 +809,7 @@ async function store(recording, rhythm) {
     try {
       await attempt();
       line.textContent = 'Ovoz va natija saqlandi.';
+      assess(attemptId, got);
     } catch {
       line.textContent = 'Saqlanmadi. ';
       const b = document.createElement('button');
@@ -982,6 +822,55 @@ async function store(recording, rhythm) {
     }
   };
   run();
+}
+// Pronunciation: the saved attempt is scored by the speech service. `said` is the result on screen.
+let said = null,
+  assessing = '';
+const NOT_SCORED = {
+  off: 'Talaffuz bahosi hali ulanmagan, faqat ritm o‘lchandi.',
+  limit: 'Baholash limiti tugadi, faqat ritm o‘lchandi.',
+  'no-speech': 'Yozuvda inglizcha nutq tanilmadi. Yana bir marta aniqroq ayting.',
+};
+async function assess(attemptId, { blob, speechAt }) {
+  const l = L,
+    line = document.createElement('span'),
+    here = () => assessing === attemptId && L === l;
+  assessing = attemptId;
+  $('lc').append(line);
+  const run = async () => {
+    line.textContent = 'Talaffuz baholanmoqda';
+    try {
+      const { wav, buffer } = await speechFrom(ctx, blob, speechAt),
+        score = await scoreSpeech(participant, { attemptId }, wav);
+      if (!here()) return;
+      line.remove();
+      said = { ...score, buffer };
+      scored();
+    } catch (e) {
+      line.textContent = NOT_SCORED[e.code] ?? 'Talaffuz hozir baholanmadi. ';
+      if (NOT_SCORED[e.code]) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Qayta urinish';
+      b.onclick = run;
+      line.append(b);
+    }
+  };
+  run();
+}
+function scored() {
+  const { accuracy, fluency, completeness, prosody } = said;
+  $('score').textContent = 'Talaffuz ' + accuracy + '%';
+  $('stip').textContent = [
+    ['Ravonlik', fluency],
+    ['To‘liqlik', completeness],
+    ['Ohang', prosody],
+    ['Ritm', results[L].r],
+  ]
+    .filter(([, v]) => v !== null)
+    .map(([n, v]) => `${n} ${v}%`)
+    .join(', ');
+  words();
 }
 const newId = () => crypto.randomUUID();
 addEventListener('beforeunload', (e) => {
@@ -1007,7 +896,10 @@ function go(s) {
   $('site').classList.toggle('on', s === 'sayt');
   $('site').inert = s !== 'sayt';
   document.body.classList.toggle('dars', s !== 'sayt');
-  $('dars').hidden = ['royxat', 'kod', 'sertifikat'].includes(s);
+  exercises.stop();
+  myResults.stop();
+  $('dars').hidden = ['royxat', 'kod', 'sertifikat', ...PAGES].includes(s);
+  $('menda').hidden = !participant || ['royxat', 'kod', 'yozish', 'natijalar'].includes(s);
   $('dars').textContent = L + 1 + '-dars';
   picked = s === 'natija' ? picked : -1;
   setMarks();
@@ -1126,6 +1018,7 @@ $('ortga').onclick = () => {
 };
 $('home').onclick = () => {
   off();
+  welcome();
   go('sayt');
   $('site').scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
 };
@@ -1156,11 +1049,13 @@ $('cback').onclick = () => {
   koshin();
   go('koshin');
 };
-$('restart').onclick = () => {
+// Signs this person out, so that the next one starts with a registration of their own
+const forget = () => {
   off();
   count = 0;
   L = 0;
   results = [];
+  said = null;
   participant = null;
   keep('sl-p', '');
   keep('sl-r', '');
@@ -1172,41 +1067,85 @@ $('restart').onclick = () => {
   $('kodol').disabled = $('tasdiq').disabled = true;
   wipe(0);
   wipe(1);
+  welcome();
   go('sayt');
   $('site').scrollTo(0, 0);
 };
-// Results: words are buttons; the word marks are sample data until real pronunciation scoring is connected
+$('restart').onclick = $('boshqa').onclick = forget;
+function welcome() {
+  document.querySelector('.hero .go').textContent = participant ? 'Davom ettirish' : 'Darsni boshlash';
+  $('boshqa').hidden = !participant;
+  document.querySelector('.hero .jump').hidden = !!participant;
+  $('boshqa').textContent = `Men ${participant?.fullName.split(' ')[0]} emasman`;
+}
+
+/* ---------- exercises and the student's own results ---------- */
+const lent = { audio, context: () => ctx, off, participant: () => participant };
+const exercises = createExercises($('mashqlar'), { ...lent, lesson: () => ({ index: L, buffer: () => buf }) }),
+  myResults = createResults($('osish'), lent);
+let back = 'sayt';
+const openPage = (s) => {
+  if (!PAGES.includes(st.step)) back = st.step;
+  off();
+  go(s);
+};
+$('mashq').onclick = () => {
+  openPage('mashq');
+  exercises.show((said && exerciseFor(said.words)) || 'th');
+};
+$('menda').onclick = async () => {
+  openPage('natijalar');
+  $('sertol').hidden = true;
+  $('sertol').hidden = (await myResults.show()) < LESSONS.length;
+};
+$('sertol').onclick = () => sertifikat();
+document.querySelectorAll('.orqa').forEach((b) => (b.onclick = () => go(back)));
+
+// Results: words are buttons, colored by the pronunciation score when there is one
 let picked = -1;
+const heardWord = (j) => said?.words.find((w) => w.index === j),
+  fault = (w) => (w?.error === 'Omission' ? 'u' : w?.error === 'Mispronunciation' ? 't' : '');
 function setMarks() {
   marks.fill(0);
-  const d = DARS[L],
-    T = dur();
-  if (st.step === 'natija')
-    d.e.forEach(([j, k], i) =>
-      marks.set([d.w[j][0] / T, d.w[j][1] / T, k === 'u' ? 2 : 1, picked === j ? 1 : 0], i * 4),
+  if (st.step !== 'natija' || !said) return;
+  const T = dur(),
+    { times } = LESSONS[L];
+  // The picture has room for four marks: the weakest words
+  said.words
+    .filter((w) => w.index !== null && fault(w))
+    .sort((a, b) => a.accuracy - b.accuracy)
+    .slice(0, 4)
+    .forEach((w, i) =>
+      marks.set(
+        [times[w.index][0] / T, times[w.index][1] / T, fault(w) === 'u' ? 2 : 1, picked === w.index ? 1 : 0],
+        i * 4,
+      ),
     );
 }
 function natija() {
-  picked = -1;
-  const d = DARS[L];
   $('lc').textContent = 'Audioni eshitish soni: ' + count;
+  words();
+}
+function words() {
+  picked = -1;
   $('gap').replaceChildren(
-    ...d.t.split(' ').flatMap((w, j) => {
-      const b = document.createElement('button'),
-        e = d.e.find((x) => x[0] === j);
+    ...wordsOf(LESSONS[L]).flatMap((w, j) => {
+      const b = document.createElement('button');
       b.type = 'button';
+      b.lang = 'en';
       b.textContent = w;
-      b.className = 'w' + (e ? ' ' + e[1] : '');
+      b.className = ('w ' + fault(heardWord(j))).trim();
       b.onclick = () => pick(j);
       return [b, ' '];
     }),
   );
   detail();
+  setMarks();
 }
 function detail() {
-  const d = DARS[L],
-    e = d.e.find((x) => x[0] === picked),
-    D = $('det');
+  const D = $('det'),
+    w = heardWord(picked),
+    stress = LESSONS[L].stress[picked];
   D.replaceChildren();
   const add = (t, c) => {
     const n = document.createElement('span');
@@ -1214,39 +1153,49 @@ function detail() {
     n.textContent = t;
     D.append(n);
   };
-  if (picked < 0 || !e) {
-    add('Talaffuz', 'k t');
-    add('Urg‘u', 'k u');
-    add('Belgilar namuna. So‘zni bosib ustozni eshiting.', 'n');
-  } else {
-    add(
-      e[2]
-        .split('-')
-        .map((x) => (x === x.toUpperCase() ? x : x))
-        .join(' · '),
-      'syl ' + e[1],
-    );
-    add(e[1] === 'u' ? 'Urg‘u katta harfli bo‘g‘inga tushadi.' : 'Tovushlarni ustoz ortidan qayta ayting.', 'n');
+  if (picked < 0) {
+    if (said) {
+      add('Xato talaffuz', 'k t');
+      add('Tushib qolgan', 'k u');
+    }
+    add(said ? 'So‘zni bosing: avval ustoz, keyin siz.' : 'So‘zni bosib ustozni eshiting.', 'n');
+    return;
   }
+  add(stress ? stress.split('-').join(' · ') : wordsOf(LESSONS[L])[picked].replace(/[.,]/g, ''), 'syl ' + fault(w));
+  if (w?.error === 'Omission') add('Bu so‘z yozuvingizda eshitilmadi.', 'n');
+  else if (w) {
+    const weak = weakest(w.phonemes);
+    add(w.accuracy + '% aniq');
+    if (weak) add(`${weak.name}: ${weak.tip}`, 'n');
+  }
+  if (stress) add('Urg‘u katta harfli bo‘g‘inga tushadi.', 'n');
 }
 async function pick(j) {
   off();
   await audio();
-  const d = DARS[L],
-    [a, b] = d.w[j];
+  const [a, b] = LESSONS[L].times[j],
+    w = heardWord(j),
+    mine = said?.buffer;
   picked = j;
   [...$('gap').children].forEach((n, i) => n.classList.toggle('on', i === j));
   detail();
   setMarks();
   an.disconnect();
-  const q = (src = ctx.createBufferSource());
-  q.buffer = buf;
-  q.connect(an);
   an.connect(ctx.destination);
-  q.start(0, Math.max(0, a - 0.04), b - a + 0.1);
-  q.onended = () => {
-    if (src === q) src = null;
+  const clip = (buffer, from, length, then) => {
+    const q = (src = ctx.createBufferSource());
+    q.buffer = buffer;
+    q.connect(an);
+    q.start(ctx.currentTime + (then ? 0 : 0.25), Math.max(0, from), length);
+    q.onended = () => {
+      if (src !== q) return;
+      src = null;
+      then?.();
+    };
   };
+  clip(buf, a - 0.04, b - a + 0.1, () => {
+    if (mine && mine === said?.buffer && w?.duration) clip(mine, w.start - 0.05, w.duration + 0.12);
+  });
 }
 const NTH = ['Birinchi', 'Ikkinchi', 'Uchinchi', 'To‘rtinchi', 'Beshinchi'];
 const oct = (R, r, c) =>
@@ -1308,16 +1257,44 @@ function sertifikat() {
   $('seal').innerHTML =
     `<svg viewBox="0 0 400 400" role="img" aria-label="Ovozdan chizilgan naqsh" fill="none" stroke-width="2.3" stroke-linecap="round"><polygon points="${oct(196, 150.5, cx)}" stroke="#16306e" stroke-width="2.5"/><polygon points="${oct(188, 144.5, cx)}" stroke="#0d6f78" stroke-width="1"/>${g}<polygon points="${oct(30, 23, cx)}" fill="#16306e"/><polygon points="${oct(17, 13, cx)}" fill="#c2761a"/></svg>`;
   $('cn').textContent = $('ism').value.trim() || 'Ism va familiya';
-  $('c1').textContent = done.length ? Math.round(done.reduce((a, d) => a + d.r, 0) / done.length) + '%' : '0%';
-  $('c2').textContent = done.reduce((a, d) => a + d.count, 0);
-  const t = new Date();
-  $('c3').textContent = [t.getDate(), t.getMonth() + 1, t.getFullYear()]
-    .map((x) => String(x).padStart(2, '0'))
-    .join('.');
+  fillCertificate({
+    rhythm: done.length ? Math.round(done.reduce((a, d) => a + d.r, 0) / done.length) : 0,
+    listenCount: done.reduce((a, d) => a + d.count, 0),
+  });
   $('cap').textContent = sample
     ? `Namuna: ${done.filter((d) => !d.demo).length} ta halqa sizning ovozingizdan, qolgani to‘ldirib ko‘rsatilgan.`
     : 'Naqsh ovozingizdan chizilgan. Har halqa bitta dars: feruza ustozniki, oltin sizniki.';
   go('sertifikat');
+  certify();
+}
+const fillCertificate = ({ accuracy = null, rhythm, listenCount, issuedAt = Date.now() }) => {
+  $('c0').textContent = accuracy + '%';
+  $('c0').parentElement.hidden = accuracy === null;
+  $('c1').textContent = rhythm + '%';
+  $('c2').textContent = listenCount;
+  $('c3').textContent = new Date(issuedAt).toLocaleDateString('ru-RU');
+};
+// The real certificate comes from the saved lessons and carries a code that anyone can check
+async function certify() {
+  $('qr').replaceChildren();
+  $('kodi').textContent = '';
+  if (!participant) return;
+  try {
+    const real = await issueCertificate(participant),
+      address = `${location.origin}/tekshir?k=${real.code}`,
+      qr = qrcode(0, 'M');
+    if (st.step !== 'sertifikat') return;
+    fillCertificate(real);
+    $('cn').textContent = real.fullName;
+    qr.addData(address);
+    qr.make();
+    $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
+    $('qr').href = address;
+    $('kodi').textContent = real.code.match(/.{4}/g).join(' ');
+  } catch (e) {
+    $('kodi').textContent =
+      e.code === 'unfinished' ? 'QR kod 5 dars ovozi saqlangach chiqadi.' : 'QR kod olinmadi. Sahifani qayta oching.';
+  }
 }
 addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && !calm) {
@@ -1372,20 +1349,21 @@ $('fon').innerHTML =
     .join('');
 $('fon').onchange = (e) => paintTheme(e.target.value);
 paintTheme(keep('sl-fon') || 'iliq');
-go('sayt');
-onscroll_();
 // A page reload keeps the participant and the finished lessons
 try {
-  participant = JSON.parse(keep('sl-p'));
-  results = JSON.parse(keep('sl-r')) || [];
+  participant = JSON.parse(keep('sl-p') || 'null');
+  results = JSON.parse(keep('sl-r') || 'null') || [];
 } catch {
   participant = null;
 }
+welcome();
 if (participant) {
   reg.ok = true;
   $('ism').value = participant.fullName;
   L = Math.min(4, results.length);
 }
+go('sayt');
+onscroll_();
 if (!gl) {
   $('ltip').textContent = 'Bu qurilmada 3D tasvir ochilmadi, dars ishlayveradi.';
   setInterval(() => tick(0.05), 50);

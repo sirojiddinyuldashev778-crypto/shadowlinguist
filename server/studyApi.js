@@ -1,9 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { RequestError, answer, integer, oneOf, readMultipart, sha256, text, uuid } from './http.js';
 
 const LEVELS = ['Intermediate', 'Upper Intermediate'];
 const GENDERS = ['male', 'female'];
 const MIME_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg'];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Vercel rejects request bodies over 4.5 MB.
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -11,36 +11,6 @@ const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 // The endpoint is public, so these limits keep a script from filling the database.
 const MAX_REGISTRATIONS_PER_HOUR = 300;
 const MAX_ATTEMPTS_PER_PARTICIPANT = 100;
-
-class RequestError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const sha256 = (value) => createHash('sha256').update(value).digest('hex');
-
-const text = (value, name, max) => {
-  const clean = typeof value === 'string' ? value.trim() : '';
-  if (!clean || clean.length > max || clean.includes('\0')) throw new RequestError(400, `Invalid ${name}`);
-  return clean;
-};
-
-const oneOf = (value, name, allowed) => {
-  if (!allowed.includes(value)) throw new RequestError(400, `Invalid ${name}`);
-  return value;
-};
-
-const uuid = (value, name) => {
-  if (typeof value !== 'string' || !UUID.test(value)) throw new RequestError(400, `Invalid ${name}`);
-  return value.toLowerCase();
-};
-
-const integer = (value, name, min, max) => {
-  if (!Number.isInteger(value) || value < min || value > max) throw new RequestError(400, `Invalid ${name}`);
-  return value;
-};
 
 // A score this version does not measure is stored as null, never as a guess.
 const optionalScore = (value, name) => (value == null ? null : integer(value, name, 0, 100));
@@ -82,7 +52,7 @@ const register = async ({ db, notify }, form) => {
   return { participantId: rows[0].id, token };
 };
 
-const authenticate = async (db, details) => {
+export const authenticate = async (db, details) => {
   const id = uuid(details.participantId, 'participantId');
   const given = Buffer.from(sha256(text(details.token, 'token', 200)));
   const { rows } = await db.query('select token_hash from participants where id = $1', [id]);
@@ -142,32 +112,14 @@ const saveAttempt = async ({ db }, details, recording) => {
   return { saved: true };
 };
 
-const route = async (deps, request) => {
-  if ((request.headers.get('content-type') ?? '').startsWith('multipart/form-data')) {
-    let details, recording;
-    try {
-      const form = await request.formData();
-      details = JSON.parse(form.get('details'));
-      recording = form.get('recording');
-    } catch {
-      throw new RequestError(400, 'Invalid form');
-    }
-    return saveAttempt(deps, details ?? {}, recording);
-  }
-  const body = await request.json().catch(() => null);
-  return register(deps, body ?? {});
-};
-
 /**
  * JSON body: registers a participant. Multipart body: saves an attempt.
  * `db` needs a node-postgres style query(sql, values).
  */
-export const handleStudyRequest = async (deps, request) => {
-  try {
-    return Response.json(await route(deps, request));
-  } catch (error) {
-    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
-    console.error('study API failed:', error);
-    return Response.json({ error: 'Something went wrong' }, { status: 500 });
+export const handleStudyRequest = (deps, request) => answer(async () => {
+  if ((request.headers.get('content-type') ?? '').startsWith('multipart/form-data')) {
+    const { details, file } = await readMultipart(request, 'recording');
+    return saveAttempt(deps, details, file);
   }
-};
+  return register(deps, (await request.json().catch(() => null)) ?? {});
+});

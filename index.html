@@ -23,7 +23,8 @@
             ovozingiz uning suvdagi aksini.
           </p>
           <div class="row">
-            <button class="main go">Darsni boshlash</button><a class="quiet jump" href="#usul">Usul haqida</a>
+            <button class="main go">Darsni boshlash</button><a class="quiet jump" href="#usul">Usul haqida</a
+            ><button class="quiet" id="boshqa" hidden></button>
           </div>
         </div>
       </section>
@@ -136,6 +137,7 @@
       <nav aria-label="Bo‘limlar">
         <a href="#usul">Usul</a><a href="#dars-yoli">Dars</a><a href="#tadqiqot">Tadqiqot</a>
       </nav>
+      <button class="quiet" id="menda" hidden>Natijalarim</button>
       <span class="dars" id="dars">1-dars</span>
     </header>
     <fieldset id="fon"></fieldset>
@@ -167,7 +169,8 @@
           </fieldset>
           <label class="roz"
             ><input type="checkbox" id="roz" /><span
-              >Ma’lumotlarim, ovoz yozuvlarim va natijalarim PhD tadqiqotida ishlatilishiga roziman</span
+              >Ma’lumotlarim, ovoz yozuvlarim va natijalarim PhD tadqiqotida ishlatilishiga, ovozim talaffuzni baholash uchun Microsoft Azure xizmatiga yuborilishiga
+              roziman</span
             ></label
           >
           <button class="main" id="kodol" disabled>Kod olish</button>
@@ -229,7 +232,10 @@
           <div id="det" role="status"></div>
         </div>
         <div class="ctl pair">
-          <button class="main" id="next">Koshinni olish</button><button class="quiet" id="redo">Qayta aytish</button>
+          <button class="main" id="next">Koshinni olish</button>
+          <div class="also">
+            <button class="quiet" id="redo">Qayta aytish</button><button class="quiet" id="mashq">Mashq qilish</button>
+          </div>
         </div>
       </section>
 
@@ -245,6 +251,24 @@
         </div>
       </section>
 
+      <section class="step" data-step="mashq">
+        <div class="page">
+          <h1>Mashqlar</h1>
+          <div id="mashqlar"></div>
+          <button class="main orqa">Orqaga</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="natijalar">
+        <div class="page">
+          <h1>Natijalarim</h1>
+          <div id="osish"></div>
+          <div class="also">
+            <button class="main" id="sertol" hidden>Sertifikatni ochish</button><button class="quiet orqa">Orqaga</button>
+          </div>
+        </div>
+      </section>
+
       <section class="step" data-step="sertifikat">
         <div class="wrap">
           <article class="paper" aria-label="Sertifikat">
@@ -255,8 +279,12 @@
               <p>Shadowlinguist dasturining 5 ta darsini tugatdi: ustozni eshitdi va uning ohangida qaytardi.</p>
               <dl>
                 <div>
+                  <dd id="c0"></dd>
+                  <dt>Talaffuz</dt>
+                </div>
+                <div>
                   <dd id="c1"></dd>
-                  <dt>O‘rtacha ritm</dt>
+                  <dt>Ritm</dt>
                 </div>
                 <div>
                   <dd id="c2"></dd>
@@ -270,11 +298,15 @@
               <div class="sign">
                 <span>M. Zafarova<br />PhD tadqiqoti</span><span class="line">Imzo</span>
               </div>
+              <div class="check">
+                <a id="qr" target="_blank" rel="noopener" aria-label="Sertifikatni tekshirish"></a>
+                <span id="kodi" role="status"></span>
+              </div>
             </div>
             <p class="cap" id="cap"></p>
           </article>
           <div class="under">
-            <button class="main" id="restart">Boshidan ko‘rish</button><button class="quiet" id="cback">Orqaga</button>
+            <button class="main" id="cback">Orqaga</button><button class="quiet" id="restart">Chiqish</button>
           </div>
         </div>
       </section>

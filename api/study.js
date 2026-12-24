@@ -1,8 +1,5 @@
-import pg from 'pg';
+import { db } from '../server/db.js';
 import { handleStudyRequest } from '../server/studyApi.js';
-
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
-db.on('error', (error) => console.error('Idle database connection failed:', error.message));
 
 // Optional: without both variables, registrations are only saved to the database.
 const notify = async (text) => {
