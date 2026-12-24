@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { RequestError, answer, readJson, sha256, text } from './http.js';
+import { RequestError, answer, oneOf, readJson, sha256, text } from './http.js';
 
 const CODE_MINUTES = 10;
 const RESEND_SECONDS = 60;
@@ -22,6 +22,7 @@ export const emailAddress = (value) => {
 const requestCode = async ({ db, sendCode }, body, request) => {
   if (!sendCode) throw new RequestError(503, 'Email is not set up', 'off');
   const email = emailAddress(body.email);
+  const lang = oneOf(body.lang ?? 'uz', 'lang', ['uz', 'ru', 'en']);
   // Vercel sets this header itself; a visitor cannot choose it.
   const source = sha256(`code:${request.headers.get('x-real-ip') ?? 'unknown'}`);
 
@@ -51,7 +52,7 @@ const requestCode = async ({ db, sendCode }, body, request) => {
     [email, hashOf(email, code), source],
   );
   try {
-    await sendCode(email, code, CODE_MINUTES);
+    await sendCode(email, code, CODE_MINUTES, lang);
   } catch (error) {
     // Without the row the student can ask again at once.
     await db.query('delete from email_codes where id = $1', [saved.rows[0].id]);

@@ -1,6 +1,7 @@
 import './site.css';
 import qrcode from 'qrcode-generator';
 import { LESSONS, wordsOf } from '../data/course.js';
+import { chosen, day, languageButtons, languageSwitch, onLanguage, say, t } from '../i18n/index.js';
 import { createExercises } from './mashq.js';
 import { createResults } from './natijalar.js';
 import { issueCertificate, loadAttempts, registerParticipant, saveAttempt, scoreSpeech, sendCode, signIn } from './studyApi.js';
@@ -187,7 +188,6 @@ function tiles(n) {
 
 const THEMES = {
   iliq: {
-    name: 'Iliq tun',
     top: [0.082, 0.05, 0.046],
     glow: [0.235, 0.118, 0.078],
     line: [0.55, 0.32, 0.2],
@@ -195,7 +195,6 @@ const THEMES = {
     bg: '#150d0c',
   },
   shafaq: {
-    name: 'Shafaq',
     top: [0.12, 0.052, 0.074],
     glow: [0.42, 0.17, 0.105],
     line: [0.85, 0.45, 0.28],
@@ -203,7 +202,6 @@ const THEMES = {
     bg: '#1f0d13',
   },
   kok: {
-    name: 'Ko‘k tun',
     top: [0.031, 0.051, 0.094],
     glow: [0.052, 0.088, 0.15],
     line: [0.22, 0.3, 0.42],
@@ -277,6 +275,7 @@ const ENTRY = ['royxat', 'kirish', 'kod'];
 function view() {
   const wide = W >= 900,
     s = st.step; // returns size, horizon, x, tile
+  if (s === 'til') return wide ? [Math.min(W * 0.3, H * 0.4), 1 - 2 * 0.63, 0, 0] : [W / 1.9, 1 - 2 * 0.5, 0, 0];
   if (s === 'sayt') {
     const S = scenes(),
       i = Math.min(S.length - 1, st.scene | 0),
@@ -348,7 +347,7 @@ function draw(t, dt) {
       : st.tile + Math.sign(tt - st.tile) * Math.min(Math.abs(tt - st.tile), dt / 2.4);
   st.ghost = ease(
     st.ghost,
-    { sayt: 0.6, royxat: 0.45, kirish: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
+    { til: 0.6, sayt: 0.6, royxat: 0.45, kirish: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
       st.step
     ] ?? 0.2,
     2,
@@ -378,7 +377,7 @@ function draw(t, dt) {
     f('uX', st.x);
     f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' || PAGES.includes(st.step) ? 0.28 : 1, 3, dt)));
     f('uFa', st.fa);
-    f('uStars', st.step === 'sayt' ? 1 : 0.6);
+    f('uStars', ['til', 'sayt'].includes(st.step) ? 1 : 0.6);
     const v = (n, a) => u[n] && gl.uniform3f(u[n], ...a);
     v('uTop', mixT.top);
     v('uGlow', mixT.glow);
@@ -533,7 +532,9 @@ function off() {
 }
 const icon = () => {
   $('pi').setAttribute('d', run === 'l' ? 'M7 5h3.4v14H7zM13.6 5H17v14h-3.4z' : 'M8 4.5v15l11.5-7.5z');
-  $('play').setAttribute('aria-label', run === 'l' ? 'To‘xtatish' : 'Tinglash');
+  say($('pt'), run === 'l' ? 'stop' : count ? 'l.again' : 'l.play');
+  // The first time, listening is the only thing to do; after it, speaking comes first
+  $('play').className = count ? 'quiet' : 'main';
 };
 async function listen() {
   if (run === 'l') {
@@ -543,9 +544,7 @@ async function listen() {
   const ok = await audio().catch(() => false);
   off();
   wipe(0);
-  $('ltip').textContent = ok
-    ? 'Matn yashirin. Xohlagancha eshiting.'
-    : 'Ovoz hali yoqilmadi. Tinglash tugmasini bosing.';
+  say($('ltip'), ok ? 'l.tip' : 'l.off');
   if (!ok || st.step !== 'tinglash') return;
   an.disconnect();
   src = ctx.createBufferSource();
@@ -559,16 +558,16 @@ async function listen() {
   st.p = 0.001;
   icon();
   src.onended = () => {
+    count++;
     off();
     st.p = 1.1;
-    count++;
     show();
   };
 }
 async function record() {
   go('yozish');
-  $('rst').textContent = 'Mikrofon ulanmoqda';
-  $('rtip').textContent = 'Eslab qolganingizni ustoz ohangida qaytaring.';
+  say($('rst'), 'r.connect');
+  say($('rtip'), 'r.tip');
   $('rtip').className = '';
   $('clk').textContent = '0:00';
   $('rst').className = '';
@@ -591,7 +590,7 @@ async function record() {
     micNode.connect(an);
     if (ctx.state !== 'running') await ctx.resume();
     startRecorder();
-    $('rst').textContent = 'Gapirishingizni kutyapman';
+    say($('rst'), 'r.wait');
   } catch {
     if (mic) mic.getTracks().forEach((t) => t.stop());
     mic = null;
@@ -601,8 +600,8 @@ async function record() {
     src.playbackRate.value = 0.94;
     src.connect(an);
     src.start();
-    $('rst').textContent = 'Namuna ovoz';
-    $('rtip').textContent = 'Bu oynada mikrofon yopiq, shuning uchun namuna ovoz ko‘rsatilmoqda.';
+    say($('rst'), 'r.sample');
+    say($('rtip'), 'r.closed');
     $('rtip').className = 'err';
   }
   if (st.step !== 'yozish') {
@@ -622,7 +621,7 @@ fetch('/scene/ovoz.bin')
     paint();
   });
 function paint() {
-  if (!show0 || !['sayt', ...ENTRY].includes(st.step)) return;
+  if (!show0 || !['til', 'sayt', ...ENTRY].includes(st.step)) return;
   const n = COLS * BANDS;
   for (let i = 0; i < n; i++) {
     spec[i * 2] = show0[i];
@@ -653,7 +652,7 @@ function opening(dt) {
 function tick(dt) {
   let lv = 0;
   const now = ctx ? ctx.currentTime : 0;
-  if (st.step === 'sayt') lv = opening(dt) || 0;
+  if (st.step === 'til' || st.step === 'sayt') lv = opening(dt) || 0;
   else if (ENTRY.includes(st.step)) {
     st.fa = 1;
     const c = st.step === 'kod',
@@ -687,9 +686,9 @@ function tick(dt) {
         heardAt = performance.now();
         t0 = now;
         col = 0;
-        if (!demo) $('rst').textContent = 'Yozilmoqda';
+        if (!demo) say($('rst'), 'r.rec');
       } else {
-        if (!demo && now - t0 > 7) $('rst').textContent = 'Ovozingiz eshitilmayapti. Mikrofonga yaqinroq gapiring.';
+        if (!demo && now - t0 > 7) say($('rst'), 'r.closer');
         lv = 0.25 + 0.2 * Math.sin(now * 3);
         st.q = 0.002;
       }
@@ -753,14 +752,8 @@ function finish() {
   const r = rhythm();
   said = null;
   assessing = '';
-  $('score').textContent = 'Ritm ' + r + '% mos';
-  $('stip').textContent = demo
-    ? 'Bu namuna ovoz natijasi. O‘z ovozingiz uchun brauzerda oching.'
-    : r >= 70
-      ? 'Ustoz ohangiga juda yaqin keldingiz.'
-      : r >= 45
-        ? 'Ohang o‘xshash. Yana bir marta eshitib ko‘ring.'
-        : 'Ustozni yana tinglab, qaytadan ayting.';
+  say($('score'), 'n.rhythm', { n: r });
+  say($('stip'), demo ? 'n.sample' : r >= 70 ? 'n.high' : r >= 45 ? 'n.mid' : 'n.low');
   results[L] = { r, count, demo, a: env[0].slice(), b: env[1].slice() };
   saveResults();
   natija();
@@ -773,19 +766,31 @@ const round = (a) => Array.from(a, (v) => Math.round(v * 1e4) / 1e4);
 // Saves the attempt; the same id is reused, so a retry never stores it twice
 let participant = null,
   unsaved = 0;
+// A line under the result; a failed step gets a button that repeats it
+const status = (line, key, again) => {
+  const words = document.createElement('span');
+  say(words, key);
+  line.replaceChildren(words);
+  if (!again) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  say(b, 'retry');
+  b.onclick = again;
+  line.append(b);
+};
 async function store(recording, rhythm) {
   const line = document.createElement('span'),
     lessonId = L + 1,
     listenCount = count;
   $('lc').append(line);
   if (!recording) {
-    line.textContent = 'Namuna ovoz saqlanmaydi.';
+    status(line, 'save.sample');
     return;
   }
-  line.textContent = 'Saqlanmoqda';
+  status(line, 'save.now');
   const got = await recording;
   if (!got?.blob.size) {
-    line.textContent = 'Bu brauzer ovozni yozib bera olmadi, natija saqlanmadi.';
+    status(line, 'save.none');
     return;
   }
   const attemptId = newId(),
@@ -808,19 +813,14 @@ async function store(recording, rhythm) {
       }
     };
   const run = async () => {
-    line.textContent = 'Saqlanmoqda';
+    status(line, 'save.now');
     unsaved++;
     try {
       await attempt();
-      line.textContent = 'Ovoz va natija saqlandi.';
+      status(line, 'save.ok');
       assess(attemptId, got);
     } catch {
-      line.textContent = 'Saqlanmadi. ';
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = 'Qayta urinish';
-      b.onclick = run;
-      line.append(b);
+      status(line, 'save.failed', run);
     } finally {
       unsaved--;
     }
@@ -830,11 +830,9 @@ async function store(recording, rhythm) {
 // Pronunciation: the saved attempt is scored on our server. `said` is the result on screen.
 let said = null,
   assessing = '';
-const NOT_SCORED = {
-  off: 'Talaffuz bahosi hali ulanmagan, faqat ritm o‘lchandi.',
-  limit: 'Baholash limiti tugadi, faqat ritm o‘lchandi.',
-  'no-speech': 'Dars matnining ko‘p qismi tanilmadi, shuning uchun baho qo‘yilmadi. Yana bir marta aniqroq ayting.',
-};
+const NOT_SCORED = ['off', 'limit', 'no-speech'];
+// The certificate is made as soon as the fifth lesson is scored, so the teacher sees it even if the student does not open it
+const certifyEarly = () => allDone() && issueCertificate(participant).catch(() => {});
 async function assess(attemptId, { blob, speechAt }) {
   const l = L,
     line = document.createElement('span'),
@@ -842,38 +840,28 @@ async function assess(attemptId, { blob, speechAt }) {
   assessing = attemptId;
   $('lc').append(line);
   const run = async () => {
-    line.textContent = 'Talaffuz baholanmoqda';
+    status(line, 'score.now');
     try {
       const { wav, buffer } = await speechFrom(ctx, blob, speechAt),
         score = await scoreSpeech(participant, attemptId, wav);
+      certifyEarly();
       if (!here()) return;
       line.remove();
       said = { ...score, buffer };
       scored();
     } catch (e) {
-      line.textContent = NOT_SCORED[e.code] ?? 'Talaffuz hozir baholanmadi. ';
-      if (NOT_SCORED[e.code]) return;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = 'Qayta urinish';
-      b.onclick = run;
-      line.append(b);
+      if (!NOT_SCORED.includes(e.code)) return status(line, 'score.failed', run);
+      status(line, `score.${e.code}`);
+      certifyEarly();
     }
   };
   run();
 }
 function scored() {
   const { accuracy, fluency, completeness, prosody } = said;
-  $('score').textContent = 'Talaffuz ' + accuracy + '%';
-  $('stip').textContent = [
-    ['Ravonlik', fluency],
-    ['To‘liqlik', completeness],
-    ['Ohang', prosody],
-    ['Ritm', results[L].r],
-  ]
-    .filter(([, v]) => v !== null)
-    .map(([n, v]) => `${n} ${v}%`)
-    .join(', ');
+  const parts = Object.entries({ fluency, complete: completeness, prosody, rhythm: results[L].r }).filter(([, v]) => v !== null);
+  say($('score'), 'n.pron', { n: accuracy });
+  say($('stip'), () => parts.map(([name, v]) => `${t(`m.${name}`)} ${v}%`).join(', '));
   words();
 }
 const newId = () => crypto.randomUUID();
@@ -884,7 +872,7 @@ addEventListener('beforeunload', (e) => {
 /* ---------- steps ---------- */
 function show() {
   $('cnt').textContent = count;
-  $('ready').disabled = !count;
+  $('ready').hidden = !count;
 }
 function go(s) {
   st.step = s;
@@ -902,32 +890,42 @@ function go(s) {
   document.body.classList.toggle('dars', s !== 'sayt');
   exercises.stop();
   myResults.stop();
+  document.body.classList.toggle('tanlash', s === 'til');
   $('dars').hidden = [...ENTRY, 'sertifikat', ...PAGES].includes(s);
-  $('menda').hidden = !participant || [...ENTRY, 'yozish', 'natijalar'].includes(s);
-  $('dars').textContent = L + 1 + '-dars';
+  $('menda').hidden = !participant || [...ENTRY, 'til', 'yozish', 'natijalar'].includes(s);
+  say($('dars'), 'n-lesson', { n: L + 1 });
   picked = s === 'natija' ? picked : -1;
   setMarks();
-  if (s === 'sayt') {
+  if (s === 'sayt' || s === 'til') {
     st.tile = 0;
     paint();
   }
 }
-const lesson = () => {
+// `redoing`: the student records a finished lesson again, for the teacher
+let redoing = false;
+const allDone = () => LESSONS.every((_, i) => results[i]),
+  nextLesson = () => Math.max(0, allDone() ? LESSONS.length - 1 : LESSONS.findIndex((_, i) => !results[i]));
+const lesson = (again = false) => {
+  redoing = again;
   count = 0;
   buf = bufs[L];
-  $('ltip').textContent = 'Matn yashirin. Xohlagancha eshiting.';
+  say($('ltip'), 'l.first');
+  icon();
   st.p = st.q = 0;
   wipe(0);
   wipe(1);
   go('tinglash');
-  listen();
 };
 // Registration, or signing in on another device: both need the 4-digit code sent by email
 const reg = { done: 0, digits: 0, ok: false, from: 'royxat', email: '' },
   EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
   mail = () => EMAIL.test($('email').value.trim());
 const start = () => {
-  if (reg.ok) return lesson();
+  if (reg.ok) {
+    if (allDone()) return openResults();
+    L = nextLesson();
+    return lesson();
+  }
   go('royxat');
   paint();
   st.p = st.q = 0;
@@ -945,11 +943,11 @@ const check = () => {
     $('roz').checked,
   ].filter(Boolean).length;
   $('kodol').disabled = reg.done < 6;
-  if (mail()) $('exato').textContent = '';
+  if (mail()) say($('exato'));
 };
 $('reg').oninput = $('reg').onchange = check;
 $('email').onblur = () => {
-  $('exato').textContent = $('email').value && !mail() ? 'Email to‘liq emas. Masalan: ism@gmail.com' : '';
+  say($('exato'), $('email').value && !mail() ? 'email.bad' : null);
 };
 $('reg').onsubmit = (e) => {
   e.preventDefault();
@@ -965,28 +963,20 @@ $('borman').onclick = () => {
 $('yangi').onclick = () => go('royxat');
 $('kemail').oninput = () => {
   $('kirol').disabled = !EMAIL.test($('kemail').value.trim());
-  $('kexato').textContent = '';
+  say($('kexato'));
 };
 $('kirf').onsubmit = (e) => {
   e.preventDefault();
   if (!$('kirol').disabled) askCode('kirish', $('kemail').value.trim(), $('kirol'), $('kexato'));
 };
-const CODE_ERRORS = {
-  expired: 'Bu kod endi ishlamaydi. Yangi kod oling.',
-  limit: 'Bu email uchun bugungi urinishlar tugadi. Ertaga qayta kiring.',
-  busy: 'Hozir juda ko‘p kod so‘raldi. Birozdan keyin qayta urining.',
-  off: 'Email yuborish hali ulanmagan.',
-  'not-sent': 'Kod yuborilmadi. Emailni tekshirib, qayta bosing.',
-};
-const codeError = (e) =>
-  e.code === 'wrong'
-    ? `Kod noto‘g‘ri. Yana ${e.left} marta urinish mumkin.`
-    : (CODE_ERRORS[e.code] ?? 'Server javob bermadi. Internetni tekshirib, qayta bosing.');
+const CODE_ERRORS = ['expired', 'limit', 'busy', 'off', 'not-sent'];
+const codeError = (node, e) =>
+  say(node, e.code === 'wrong' ? 'code.wrong' : CODE_ERRORS.includes(e.code) ? `code.${e.code}` : 'code.failed', { n: e.left });
 let codeAt = 0; // when another code can be asked for
 const countdown = () => {
   const left = Math.ceil((codeAt - Date.now()) / 1000);
   $('qayta').disabled = left > 0;
-  $('qayta').textContent = left > 0 ? `Kodni qayta yuborish (${left} s)` : 'Kodni qayta yuborish';
+  say($('qayta'), left > 0 ? 'code.wait' : 'code.again', { n: left });
   if (left > 0) setTimeout(countdown, 500);
 };
 const clearDigits = () => {
@@ -994,29 +984,28 @@ const clearDigits = () => {
   count4();
 };
 async function askCode(from, email, button, error) {
-  const label = button.textContent,
-    step = st.step;
+  const step = st.step;
   button.disabled = true;
-  button.textContent = 'Yuborilmoqda';
-  error.textContent = '';
+  say(button, 'code.sending');
+  say(error);
   try {
     codeAt = Date.now() + (await sendCode(email)).seconds * 1000;
   } catch (e) {
     // The code sent a moment ago still works
     if (e.code !== 'wait') {
-      if (st.step === step) error.textContent = codeError(e);
+      if (st.step === step) codeError(error, e);
       return;
     }
     codeAt = Date.now() + e.seconds * 1000;
   } finally {
     button.disabled = false;
-    button.textContent = label;
+    say(button, step === 'kod' ? 'code.again' : 'code.get');
   }
   if (st.step !== step) return;
   reg.from = from;
   reg.email = email;
-  $('kimga').textContent = email;
-  $('kxato').textContent = '';
+  say($('kodp'), 'code.p', { email });
+  say($('kxato'));
   clearDigits();
   countdown();
   go('kod');
@@ -1026,7 +1015,7 @@ $('qayta').onclick = () => askCode(reg.from, reg.email, $('qayta'), $('kxato')).
 $('digits').innerHTML = [1, 2, 3, 4]
   .map(
     (i) =>
-      `<input id="d${i}" inputmode="numeric" maxlength="4" autocomplete="${i === 1 ? 'one-time-code' : 'off'}" aria-label="${i}-raqam">`,
+      `<input id="d${i}" inputmode="numeric" maxlength="4" autocomplete="${i === 1 ? 'one-time-code' : 'off'}" data-label="code.digit:${i}" aria-label="${t('code.digit', { n: i })}">`,
   )
   .join('');
 const D = [1, 2, 3, 4].map((i) => $('d' + i)),
@@ -1054,12 +1043,11 @@ D.forEach((d, i) => {
 $('kodf').onsubmit = async (e) => {
   e.preventDefault();
   if (reg.digits < 4 || $('tasdiq').disabled) return;
-  audio().catch(() => {}); // started inside the tap, Safari needs it
   const f = $('reg'),
     fullName = $('ism').value.trim();
   $('tasdiq').disabled = true;
-  $('tasdiq').textContent = 'Tekshirilmoqda';
-  $('kxato').textContent = '';
+  say($('tasdiq'), 'code.checking');
+  say($('kxato'));
   const code = D.map((d) => d.value).join('');
   try {
     const saved =
@@ -1079,31 +1067,31 @@ $('kodf').onsubmit = async (e) => {
     $('ism').value = saved.fullName;
     reg.ok = true;
     if (saved.returning) await restore();
-    lesson();
+    start();
   } catch (e) {
     if (e.code === 'unknown') {
       $('email').value = reg.email;
       check();
       go('royxat');
-      $('exato').textContent = 'Bu email hali ro‘yxatdan o‘tmagan. Shu formani to‘ldiring.';
+      say($('exato'), 'code.unknown');
       return;
     }
-    $('kxato').textContent = codeError(e);
+    codeError($('kxato'), e);
     clearDigits();
     D[0].focus({ preventScroll: true });
   } finally {
     $('tasdiq').disabled = reg.digits < 4;
-    $('tasdiq').textContent = 'Tasdiqlash';
+    say($('tasdiq'), 'code.ok');
   }
 };
 // Brings the finished lessons to a new device. The loudness curves stay on the device that recorded them.
 async function restore() {
   results = [];
   try {
-    for (const a of await loadAttempts(participant)) results[a.lessonId - 1] = { r: a.rhythm, count: a.listenCount ?? 0 };
+    for (const a of (await loadAttempts(participant)).attempts) results[a.lessonId - 1] = { r: a.rhythm, count: a.listenCount ?? 0 };
   } catch { /* the lessons then start from the first one; nothing saved is lost */ }
   saveResults();
-  L = Math.min(4, results.length);
+  L = nextLesson();
 }
 $('ortga').onclick = () => {
   clearDigits();
@@ -1130,19 +1118,14 @@ $('next').onclick = () => {
   go('koshin');
 };
 $('again').onclick = () => {
-  if (L >= 4) {
-    sertifikat();
-    return;
-  }
-  L++;
+  if (redoing) return openResults();
+  if (allDone()) return sertifikat();
+  L = nextLesson();
   lesson();
 };
-$('cert').onclick = $('cback').onclick = null;
 $('cert').onclick = () => sertifikat();
-$('cback').onclick = () => {
-  koshin();
-  go('koshin');
-};
+let certFrom = 'koshin';
+$('cback').onclick = () => go(certFrom);
 // Signs this person out, so that the next one starts with a registration of their own
 const forget = () => {
   off();
@@ -1169,19 +1152,25 @@ const forget = () => {
 };
 $('restart').onclick = $('boshqa').onclick = forget;
 function welcome() {
-  document.querySelector('.hero .go').textContent = participant ? 'Davom ettirish' : 'Darsni boshlash';
+  say(document.querySelector('.hero .go'), participant ? 'continue' : 'start');
   $('boshqa').hidden = !participant;
   document.querySelector('.hero .jump').hidden = !!participant;
-  $('boshqa').textContent = `Men ${participant?.fullName.split(' ')[0]} emasman`;
+  if (participant) say($('boshqa'), 'not-me', { name: participant.fullName.split(' ')[0] });
 }
 
 /* ---------- exercises and the student's own results ---------- */
 const lent = { audio, context: () => ctx, off, participant: () => participant };
 const exercises = createExercises($('mashqlar'), { ...lent, lesson: () => ({ index: L, buffer: () => buf }) }),
-  myResults = createResults($('osish'), lent);
+  myResults = createResults($('osish'), {
+    ...lent,
+    record: (l) => {
+      L = l;
+      lesson(true);
+    },
+  });
 let back = 'sayt';
 const openPage = (s) => {
-  if (!PAGES.includes(st.step)) back = st.step;
+  if (!PAGES.includes(st.step)) back = ENTRY.includes(st.step) ? 'sayt' : st.step;
   off();
   go(s);
 };
@@ -1189,11 +1178,12 @@ $('mashq').onclick = () => {
   openPage('mashq');
   exercises.show((said && exerciseFor(said.words)) || 'th');
 };
-$('menda').onclick = async () => {
+async function openResults() {
   openPage('natijalar');
   $('sertol').hidden = true;
-  $('sertol').hidden = (await myResults.show()) < LESSONS.length;
-};
+  $('sertol').hidden = !(await myResults.show());
+}
+$('menda').onclick = openResults;
 $('sertol').onclick = () => sertifikat();
 document.querySelectorAll('.orqa').forEach((b) => (b.onclick = () => go(back)));
 
@@ -1219,7 +1209,9 @@ function setMarks() {
     );
 }
 function natija() {
-  $('lc').textContent = 'Audioni eshitish soni: ' + count;
+  const line = document.createElement('span');
+  say(line, 'n.listens', { n: count });
+  $('lc').replaceChildren(line);
   words();
 }
 function words() {
@@ -1243,27 +1235,27 @@ function detail() {
     w = heardWord(picked),
     stress = LESSONS[L].stress[picked];
   D.replaceChildren();
-  const add = (t, c) => {
+  const add = (words, c) => {
     const n = document.createElement('span');
     n.className = c || '';
-    n.textContent = t;
+    n.textContent = words;
     D.append(n);
   };
   if (picked < 0) {
     if (said) {
-      add('Noaniq aytilgan', 'k t');
-      add('Tushib qolgan', 'k u');
+      add(t('unclear'), 'k t');
+      add(t('missing'), 'k u');
     }
-    add(said ? 'So‘zni bosing: avval ustoz, keyin siz.' : 'So‘zni bosib ustozni eshiting.', 'n');
+    add(t(said ? 'w.both' : 'w.one'), 'n');
     return;
   }
   add(stress ? stress.split('-').join(' · ') : wordsOf(LESSONS[L])[picked].replace(/[.,]/g, ''), 'syl ' + fault(w));
-  if (w?.error === 'Omission') add('Bu so‘z yozuvingizda eshitilmadi.', 'n');
+  if (w?.error === 'Omission') add(t('w.missing'), 'n');
   else if (w) {
-    add(w.accuracy + '% aniq');
-    if (fault(w)) (adviceFor(w.word).length ? adviceFor(w.word) : ['Ustozni yana tinglab, sekin qaytaring.']).forEach((tip) => add(tip, 'n'));
+    add(t('w.exact', { n: w.accuracy }));
+    if (fault(w)) (adviceFor(w.word).length ? adviceFor(w.word) : ['w.slow']).forEach((tip) => add(t(tip), 'n'));
   }
-  if (stress) add('Urg‘u katta harfli bo‘g‘inga tushadi.', 'n');
+  if (stress) add(t('w.stress'), 'n');
 }
 async function pick(j) {
   off();
@@ -1292,7 +1284,6 @@ async function pick(j) {
     if (mine && mine === said?.buffer && w?.duration) clip(mine, w.start - 0.05, w.duration + 0.12);
   });
 }
-const NTH = ['Birinchi', 'Ikkinchi', 'Uchinchi', 'To‘rtinchi', 'Beshinchi'];
 const oct = (R, r, c) =>
   Array.from({ length: 16 }, (_, i) => {
     const q = i % 2 ? r : R,
@@ -1300,17 +1291,22 @@ const oct = (R, r, c) =>
     return (c + q * Math.cos(t)).toFixed(1) + ',' + (c + q * Math.sin(t)).toFixed(1);
   }).join(' ');
 function koshin() {
-  $('kt').textContent = NTH[L] + ' koshin sizniki';
-  $('kp').textContent =
-    L < 4
-      ? `Koshin obidalarni bezaydigan naqshli plitka. Yana ${4 - L} ta yig‘sangiz, sertifikat ochiladi.`
-      : 'Naqsh to‘ldi. Sertifikatingiz tayyor.';
-  $('again').textContent = L < 4 ? 'Keyingi dars' : 'Sertifikatni ochish';
-  $('cert').hidden = L >= 4;
-  $('five').setAttribute('aria-label', `5 darsdan ${L + 1} tasi tugadi`);
-  $('five').innerHTML = NTH.map(
+  const done = LESSONS.filter((_, i) => results[i]).length,
+    left = LESSONS.length - done;
+  if (redoing) {
+    say($('kt'), 'k.redo', { n: L + 1 });
+    say($('kp'), 'k.redo-p');
+  } else {
+    say($('kt'), `k.${L + 1}`);
+    say($('kp'), left ? 'k.more' : 'k.full', { n: left });
+  }
+  say($('again'), redoing ? 'results' : left ? 'k.next' : 'cert.open');
+  $('cert').hidden = redoing || !left;
+  $('five').dataset.label = `k.count:${done}`;
+  $('five').setAttribute('aria-label', t('k.count', { n: done }));
+  $('five').innerHTML = LESSONS.map(
     (_, i) =>
-      `<li><svg viewBox="0 0 30 30" aria-hidden="true"><polygon class="${i <= L ? 'got' : ''}" points="${oct(13.6, 10.4, 15)}"/></svg></li>`,
+      `<li><svg viewBox="0 0 30 30" aria-hidden="true"><polygon class="${results[i] ? 'got' : ''}" points="${oct(13.6, 10.4, 15)}"/></svg></li>`,
   ).join('');
 }
 // Certificate: the ornament is drawn from the recorded loudness curves, one ring per lesson
@@ -1319,7 +1315,7 @@ function sertifikat() {
     base = Array.from({ length: COLS }, (_, i) => (show0 ? show0[n + i] / 255 : 0.4));
   let sample = false,
     elsewhere = 0;
-  const five = NTH.map((_, l) => {
+  const five = LESSONS.map((_, l) => {
       const own = results[l];
       if (own?.a) {
         sample ||= own.demo;
@@ -1353,31 +1349,35 @@ function sertifikat() {
     g += `<g class="ring" style="animation-delay:${0.7 + l * 0.22}s"><path d="${p}" stroke="#0d6f78"/><path d="${q}" stroke="#c2761a"/></g>`;
   });
   $('seal').innerHTML =
-    `<svg viewBox="0 0 400 400" role="img" aria-label="Ovozdan chizilgan naqsh" fill="none" stroke-width="2.3" stroke-linecap="round"><polygon points="${oct(196, 150.5, cx)}" stroke="#16306e" stroke-width="2.5"/><polygon points="${oct(188, 144.5, cx)}" stroke="#0d6f78" stroke-width="1"/>${g}<polygon points="${oct(30, 23, cx)}" fill="#16306e"/><polygon points="${oct(17, 13, cx)}" fill="#c2761a"/></svg>`;
-  $('cn').textContent = $('ism').value.trim() || 'Ism va familiya';
+    `<svg viewBox="0 0 400 400" role="img" data-label="cert.seal" aria-label="${t('cert.seal')}" fill="none" stroke-width="2.3" stroke-linecap="round"><polygon points="${oct(196, 150.5, cx)}" stroke="#16306e" stroke-width="2.5"/><polygon points="${oct(188, 144.5, cx)}" stroke="#0d6f78" stroke-width="1"/>${g}<polygon points="${oct(30, 23, cx)}" fill="#16306e"/><polygon points="${oct(17, 13, cx)}" fill="#c2761a"/></svg>`;
+  say($('cn'), () => $('ism').value.trim() || t('reg.name'));
   fillCertificate({
     rhythm: done.length ? Math.round(done.reduce((a, d) => a + d.r, 0) / done.length) : 0,
     listenCount: done.reduce((a, d) => a + d.count, 0),
   });
-  $('cap').textContent = sample
-    ? `Namuna: ${done.filter((d) => d.a && !d.demo).length} ta halqa sizning ovozingizdan, qolgani to‘ldirib ko‘rsatilgan.`
-    : elsewhere
-      ? `Baholar sizniki. ${elsewhere} ta dars boshqa qurilmada yozilgan, ularning halqalari namuna shaklida.`
-      : 'Naqsh ovozingizdan chizilgan. Har halqa bitta dars: feruza ustozniki, oltin sizniki.';
+  say($('cap'), sample ? 'cert.cap-sample' : elsewhere ? 'cert.cap-else' : 'cert.cap', {
+    n: sample ? done.filter((d) => d.a && !d.demo).length : elsewhere,
+  });
+  if (st.step !== 'sertifikat') certFrom = st.step;
   go('sertifikat');
   certify();
 }
-const fillCertificate = ({ accuracy = null, rhythm, listenCount, issuedAt = Date.now() }) => {
+const fillCertificate = ({ accuracy = null, rhythm, listenCount, issuedAt = Date.now(), approvedAt, approvedBy, teacherScore }) => {
   $('c0').textContent = accuracy + '%';
   $('c0').parentElement.hidden = accuracy === null;
   $('c1').textContent = rhythm + '%';
   $('c2').textContent = listenCount;
-  $('c3').textContent = new Date(issuedAt).toLocaleDateString('ru-RU');
+  say($('c3'), () => day(issuedAt));
+  // Gold once the teacher has approved it
+  document.querySelector('.paper').classList.toggle('gold', !!approvedAt);
+  say($('cl'), approvedAt ? 'cert.gold' : 'cert.system');
+  $('cby').hidden = !approvedAt;
+  say($('cby'), () => (approvedAt ? t('cert.by', { name: approvedBy, n: teacherScore, date: day(approvedAt) }) : ''));
 };
 // The real certificate comes from the saved lessons and carries a code that anyone can check
 async function certify() {
   $('qr').replaceChildren();
-  $('kodi').textContent = '';
+  say($('kodi'));
   if (!participant) return;
   try {
     const real = await issueCertificate(participant),
@@ -1385,15 +1385,14 @@ async function certify() {
       qr = qrcode(0, 'M');
     if (st.step !== 'sertifikat') return;
     fillCertificate(real);
-    $('cn').textContent = real.fullName;
+    say($('cn'), () => real.fullName);
     qr.addData(address);
     qr.make();
     $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
     $('qr').href = address;
-    $('kodi').textContent = real.code.match(/.{4}/g).join(' ');
+    say($('kodi'), () => real.code.match(/.{4}/g).join(' '));
   } catch (e) {
-    $('kodi').textContent =
-      e.code === 'unfinished' ? 'QR kod 5 dars ovozi saqlangach chiqadi.' : 'QR kod olinmadi. Sahifani qayta oching.';
+    say($('kodi'), e.code === 'unfinished' ? 'cert.unfinished' : 'cert.failed');
   }
 }
 addEventListener('pointermove', (e) => {
@@ -1440,11 +1439,11 @@ const paintTheme = (t) => {
   keep('sl-fon', theme);
 };
 $('fon').innerHTML =
-  '<legend>Fon</legend>' +
+  `<legend data-t="bg">${t('bg')}</legend>` +
   Object.entries(THEMES)
     .map(
-      ([k, t]) =>
-        `<label><input type="radio" name="fon" value="${k}"><i style="background:linear-gradient(rgb(${t.top.map((v) => (v * 255 * 1.25) | 0)}),rgb(${t.glow.map((v) => (v * 255 * 1.5) | 0)}))"></i><span>${t.name}</span></label>`,
+      ([k, c]) =>
+        `<label><input type="radio" name="fon" value="${k}"><i style="background:linear-gradient(rgb(${c.top.map((v) => (v * 255 * 1.25) | 0)}),rgb(${c.glow.map((v) => (v * 255 * 1.5) | 0)}))"></i><span data-t="bg.${k}">${t(`bg.${k}`)}</span></label>`,
     )
     .join('');
 $('fon').onchange = (e) => paintTheme(e.target.value);
@@ -1460,12 +1459,20 @@ welcome();
 if (participant) {
   reg.ok = true;
   $('ism').value = participant.fullName;
-  L = Math.min(4, results.length);
+  L = nextLesson();
 }
-go('sayt');
+languageSwitch($('til'));
+languageButtons($('bayroqlar'), () => go('sayt'));
+onLanguage(() => {
+  if (st.step === 'natija') detail();
+  if (st.step === 'mashq') exercises.redraw();
+  if (st.step === 'natijalar') myResults.redraw();
+});
+icon();
+go(chosen ? 'sayt' : 'til');
 onscroll_();
 if (!gl) {
-  $('ltip').textContent = 'Bu qurilmada 3D tasvir ochilmadi, dars ishlayveradi.';
+  say($('ltip'), 'no-3d');
   setInterval(() => tick(0.05), 50);
 } else {
   P = mk(VS, FS);

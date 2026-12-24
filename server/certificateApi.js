@@ -6,12 +6,17 @@ import { authenticate } from './studyApi.js';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const newCode = () => Array.from(randomBytes(16), (byte) => ALPHABET[byte % 32]).join('');
 
-const FIELDS = 'code, issued_at as "issuedAt", full_name as "fullName", accuracy, rhythm, listen_count as "listenCount"';
+const FIELDS = `code, issued_at as "issuedAt", full_name as "fullName", accuracy, rhythm, listen_count as "listenCount",
+  approved_at as "approvedAt", approved_by as "approvedBy", teacher_score as "teacherScore"`;
 
-const issue = async (db, participantId) => {
-  const find = () => db.query(`select ${FIELDS} from certificates where participant_id = $1`, [participantId]);
-  const existing = await find();
-  if (existing.rows[0]) return existing.rows[0];
+/** The certificate of a participant, or null when none was issued. */
+export const certificateOf = async (db, participantId) =>
+  (await db.query(`select ${FIELDS} from certificates where participant_id = $1`, [participantId])).rows[0] ?? null;
+
+/** Issues the certificate, or returns the one that was issued before. */
+export const issue = async (db, participantId) => {
+  const existing = await certificateOf(db, participantId);
+  if (existing) return existing;
 
   // The last attempt of every lesson counts. Accuracy is left out unless all of them were scored.
   const { rows } = await db.query(
@@ -34,7 +39,7 @@ const issue = async (db, participantId) => {
      on conflict (participant_id) do nothing`,
     [newCode(), participantId, total.scored === LESSONS.length ? total.accuracy : null, total.rhythm, total.listens],
   );
-  return (await find()).rows[0];
+  return certificateOf(db, participantId);
 };
 
 /** POST issues the participant's certificate (the same one every time). GET ?code= checks one; it needs no sign-in. */

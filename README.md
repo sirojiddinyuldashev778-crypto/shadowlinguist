@@ -33,6 +33,22 @@ emails a day). The same kind of code signs a registered student in on another de
 a code lasts 10 minutes and 5 tries, and an address gets 6 codes and 10 wrong tries a day. The limits are at the top of
 `server/codeApi.js`.
 
+## Languages
+
+The interface is in Uzbek, Russian and English: `src/i18n/texts.js` has every text in all three. The lessons and the
+exercise words stay English. The Uzbek texts are also in the HTML files, so that a page reads before its script runs;
+`npm test` checks that they are the same.
+
+## Teacher's grades and the two certificates
+
+- After 5 lessons the system issues a certificate by itself.
+- In `/ustoz` the teacher listens to each lesson and gives 1 to 5 stars for pronunciation, stress and intonation, and
+  fluency. The percentage is calculated from the stars. The rules are in `src/data/grading.js`.
+- With all 5 lessons graded and an average of 70% or more, the teacher can approve the certificate. It turns gold, and
+  the QR code shows the approval.
+- The panel shows the system's scores of a recording only after the teacher has graded it. Every grading is a new row in
+  `grades`; to compare the teacher with the system, use the first row of each attempt.
+
 ## Scores
 
 Pronunciation is scored by [Pronunciada](https://pronunciada.dev) inside `api/score.js`; the audio goes to no other

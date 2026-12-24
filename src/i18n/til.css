@@ -1,0 +1,47 @@
+.flag {
+  display: block;
+  flex: none;
+  width: 27px;
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.til {
+  position: relative;
+}
+.til button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.til button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.til-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  min-width: 168px;
+  padding: 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 90%, #fff);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.til-list button {
+  width: 100%;
+}
+.til-list button[aria-current='true'] {
+  background: rgba(255, 255, 255, 0.14);
+}

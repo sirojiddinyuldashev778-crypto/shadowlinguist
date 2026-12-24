@@ -1,4 +1,5 @@
 import { LESSONS, wordsOf } from '../data/course.js';
+import { t } from '../i18n/index.js';
 import { el } from '../pages/el.js';
 import { SOUND_GROUPS } from './tovushlar.js';
 import { speechFrom } from './wav.js';
@@ -86,30 +87,30 @@ export const createExercises = (root, sound) => {
     sound.off();
     stop();
     root.querySelectorAll('.say').forEach((b) => (b.disabled = true));
-    output.textContent = 'Ayting';
+    output.textContent = t('x.speak');
     try {
       const blob = await recordWord();
       if (!blob?.size) {
-        output.textContent = 'So‘z eshitilmadi. Mikrofonga yaqinroq ayting.';
+        output.textContent = t('x.unheard');
         return;
       }
       const { buffer: own } = await speechFrom(sound.context(), blob, 0, MAX_SECONDS);
       await sound.audio();
-      output.textContent = 'Ustoz';
+      output.textContent = t('x.teacher');
       play(await clip(word), () => {
-        output.textContent = 'Siz';
-        play(own, () => (output.textContent = 'Farqni eshitdingizmi?'));
+        output.textContent = t('x.you');
+        play(own, () => (output.textContent = t('x.diff')));
       });
     } catch (error) {
-      output.textContent = error.name === 'NotAllowedError' ? 'Mikrofonga ruxsat bering.' : 'Yozib bo‘lmadi. Qayta urinib ko‘ring.';
+      output.textContent = t(error.name === 'NotAllowedError' ? 'x.mic' : 'x.failed');
     } finally {
       root.querySelectorAll('.say').forEach((b) => (b.disabled = false));
     }
   };
 
   const listenButton = (start, name) => {
-    const button = el('button', { type: 'button', className: 'quiet', textContent: 'Eshitish' });
-    button.setAttribute('aria-label', `${name}: eshitish`);
+    const button = el('button', { type: 'button', className: 'quiet', textContent: t('listen') });
+    button.setAttribute('aria-label', `${name}: ${t('listen')}`);
     button.onclick = async () => {
       sound.off();
       stop();
@@ -131,7 +132,7 @@ export const createExercises = (root, sound) => {
       button.onclick = () => {
         const right = word === hidden;
         output.className = !played ? 'res' : `res ${right ? 'good' : 'bad'}`;
-        output.textContent = !played ? 'Avval eshiting' : right ? `To‘g‘ri: ${word}` : 'Yana eshitib ko‘ring';
+        output.textContent = !played ? t('x.first') : right ? `${t('x.right')}: ${word}` : t('x.wrong');
         if (played && right) {
           hidden = draw();
           played = false;
@@ -143,15 +144,15 @@ export const createExercises = (root, sound) => {
       output.textContent = '';
       play(await clip(hidden));
       played = true;
-    }, 'Yashirin so‘z');
+    }, t('x.hidden'));
     return el('li', {}, el('span', { className: 'word parts' }, ...choices), listen, output);
   });
 
   const soundRows = ({ words }) => words.map((word) => {
     const output = el('span', { className: 'res' });
     output.setAttribute('role', 'status');
-    const button = el('button', { type: 'button', className: 'quiet say', textContent: 'Aytish' });
-    button.setAttribute('aria-label', `${word}: aytish`);
+    const button = el('button', { type: 'button', className: 'quiet say', textContent: t('x.say') });
+    button.setAttribute('aria-label', `${word}: ${t('x.say')}`);
     button.onclick = () => say(word, button, output);
     return el('li', {}, el('span', { className: 'word', lang: 'en', textContent: word }),
       listenButton(async () => play(await clip(word)), word), button, output);
@@ -171,7 +172,7 @@ export const createExercises = (root, sound) => {
           const right = syllable === syllable.toUpperCase();
           button.classList.add(right ? 'good' : 'bad');
           output.className = `res ${right ? 'good' : 'bad'}`;
-          output.textContent = right ? 'To‘g‘ri' : 'Yana eshitib ko‘ring';
+          output.textContent = t(right ? 'x.right' : 'x.wrong');
         };
         return button;
       });
@@ -183,7 +184,7 @@ export const createExercises = (root, sound) => {
   const show = (name) => {
     stop();
     group = name;
-    const tabs = [...Object.entries(SOUND_GROUPS).map(([key, { title }]) => [key, title]), ['urgu', 'So‘z urg‘usi']];
+    const tabs = [...Object.keys(SOUND_GROUPS).map((key) => [key, t(`x.${key}`)]), ['urgu', t('x.stress')]];
     const chosen = SOUND_GROUPS[name];
     root.replaceChildren(
       el('div', { className: 'tabs' }, ...tabs.map(([key, title]) => {
@@ -191,17 +192,17 @@ export const createExercises = (root, sound) => {
         button.setAttribute('aria-pressed', key === group);
         return button;
       })),
-      el('p', { textContent: chosen ? chosen.about : 'Darsdagi so‘zni eshiting va urg‘u tushgan bo‘g‘inni bosing.' }),
+      el('p', { textContent: t(chosen ? `x.${name}-p` : 'x.stress-p') }),
       ...(chosen
         ? [
-          el('h2', { textContent: 'Qaysi so‘zni eshitdingiz?' }),
+          el('h2', { textContent: t('x.which') }),
           el('ul', { className: 'drill' }, ...pairRows(chosen)),
-          el('h2', { textContent: 'Ayting va solishtiring' }),
-          el('p', { textContent: 'So‘zni aytganingizdan keyin avval ustoz, keyin sizning ovozingiz eshitiladi. Bu mashqqa baho qo‘yilmaydi, yozuv saqlanmaydi.' }),
+          el('h2', { textContent: t('x.compare') }),
+          el('p', { textContent: t('x.compare-p') }),
           el('ul', { className: 'drill' }, ...soundRows(chosen)),
         ]
         : [el('ul', { className: 'drill' }, ...stressRows())]),
     );
   };
-  return { show, stop };
+  return { show, stop, redraw: () => show(group) };
 };

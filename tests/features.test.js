@@ -182,8 +182,8 @@ test('the teacher panel is closed without a session', options, async () => {
   const ask = async (body, headers, secret = password) => read(await handleTeacherRequest({ db, password: secret }, json(body, headers)));
   assert.equal((await ask({ action: 'sign-in', password: 'short' }, {}, 'short')).body.code, 'off');
   assert.equal((await ask({ action: 'sign-in', password: '' }, {}, '')).status, 503);
-  for (const action of ['students', 'student', 'recording', 'comment']) {
-    assert.equal((await ask({ action, attemptId, participantId: who.participantId, comment: 'x' })).status, 401);
+  for (const action of ['students', 'student', 'recording', 'grade', 'approve', 'withdraw']) {
+    assert.equal((await ask({ action, attemptId, participantId: who.participantId, ...stars(5) })).status, 401);
   }
   const { status, headers } = await ask({ action: 'sign-in', password });
   assert.equal(status, 200);
@@ -197,12 +197,82 @@ test('the teacher panel is closed without a session', options, async () => {
   assert.ok(list.some((s) => s.id === who.participantId && s.attempts === 1));
   assert.ok(!JSON.stringify(list).includes('token'));
   assert.equal((await ask({ action: 'recording', attemptId }, signedIn)).body, 'sound 1');
-  assert.equal((await ask({ action: 'comment', attemptId, comment: 'Yaxshi' }, signedIn)).status, 200);
-  assert.equal((await ask({ action: 'comment', attemptId: randomUUID(), comment: 'x' }, signedIn)).status, 404);
-  const mine = async () => (await read(await handleProgressRequest({ db }, json(who)))).body.attempts[0].comment;
-  assert.equal(await mine(), 'Yaxshi');
-  await ask({ action: 'comment', attemptId, comment: ' ' }, signedIn);
-  assert.equal(await mine(), null);
+});
+
+const stars = (n, changes) => ({ pronunciation: n, intonation: n, fluency: n, ...changes });
+const teacher = async () => {
+  const cookie = (await read(await handleTeacherRequest({ db, password }, json({ action: 'sign-in', password })))).headers
+    .get('set-cookie').split(';')[0];
+  return async (body) => read(await handleTeacherRequest({ db, password }, json(body, { cookie })));
+};
+const profile = async (who) => (await read(await handleProgressRequest({ db }, json(who)))).body;
+
+test('a grade reaches the student, and the system score stays hidden until it is given', options, async () => {
+  const who = await register();
+  const attemptId = await save(who, 1, 61);
+  await scoreWith(good, { ...who, attemptId });
+  const ask = await teacher();
+  const seen = async () => (await ask({ action: 'student', participantId: who.participantId })).body.attempts[0];
+  const before = await seen();
+  for (const name of ['accuracy', 'rhythm', 'fluency', 'completeness', 'prosody', 'words']) assert.equal(before[name], null, name);
+  const listed = (await ask({ action: 'students' })).body.students.find((s) => s.id === who.participantId);
+  assert.ok(!('accuracy' in listed) && !('rhythm' in listed));
+
+  assert.equal((await ask({ action: 'grade', attemptId, ...stars(4, { fluency: 3 }), comment: ' Yaxshi ' })).status, 200);
+  const after = await seen();
+  assert.deepEqual([after.accuracy, after.rhythm], [81, 61]);
+  const mine = (await profile(who)).attempts[0];
+  assert.equal(mine.comment, 'Yaxshi');
+  assert.equal(mine.fluency, 90);
+  const { gradedAt, ...grade } = mine.grade;
+  assert.ok(gradedAt);
+  assert.deepEqual(grade, { pronunciation: 4, intonation: 4, fluency: 3, percent: 73, gradedBy: 'Malika Zafarova' });
+
+  // The newest grade counts, the first one is kept, and an empty comment removes the old one
+  await ask({ action: 'grade', attemptId, ...stars(5), comment: ' ' });
+  const changed = (await profile(who)).attempts[0];
+  assert.deepEqual([changed.grade.percent, changed.comment], [100, null]);
+  assert.equal((await db.query('select 1 from grades where attempt_id = $1', [attemptId])).rowCount, 2);
+
+  for (const bad of [stars(0), stars(6), stars(4.5), stars(4, { fluency: undefined })]) {
+    assert.equal((await ask({ action: 'grade', attemptId, ...bad })).status, 400);
+  }
+  assert.equal((await ask({ action: 'grade', attemptId: randomUUID(), ...stars(5) })).status, 404);
+});
+
+test('the teacher approves a certificate only with all lessons graded and 70% or more', options, async () => {
+  const who = await register();
+  const ask = await teacher();
+  const approve = () => ask({ action: 'approve', participantId: who.participantId });
+  const status = async () => (await ask({ action: 'students' })).body.students.find((s) => s.id === who.participantId).status;
+  const ids = [];
+  for (const lesson of [1, 2, 3, 4]) ids.push(await save(who, lesson));
+  assert.equal(await status(), 'learning');
+  ids.push(await save(who, 5));
+  assert.equal(await status(), 'waiting');
+  for (const attemptId of ids.slice(1)) await ask({ action: 'grade', attemptId, ...stars(4) });
+  assert.equal((await approve()).body.code, 'not-passed');
+  // 48 stars from four lessons and 4 from the first make 52 of 75: 69%
+  await ask({ action: 'grade', attemptId: ids[0], ...stars(1, { fluency: 2 }) });
+  assert.equal(await status(), 'below');
+  assert.equal((await approve()).status, 409);
+  assert.equal((await profile(who)).certificate, null);
+
+  const again = await save(who, 1);
+  assert.equal(await status(), 'waiting');
+  assert.equal((await approve()).status, 409);
+  await ask({ action: 'grade', attemptId: again, ...stars(5) });
+  assert.equal(await status(), 'ready');
+  assert.equal((await approve()).status, 200);
+  assert.equal(await status(), 'approved');
+  const { certificate } = await profile(who);
+  assert.deepEqual([certificate.approvedBy, certificate.teacherScore], ['Malika Zafarova', 84]);
+  const publicPage = await read(await handleCertificateRequest({ db }, new Request(`http://localhost/api?code=${certificate.code}`)));
+  assert.deepEqual(publicPage.body, certificate);
+
+  await ask({ action: 'withdraw', participantId: who.participantId });
+  const plain = (await profile(who)).certificate;
+  assert.deepEqual([plain.code, plain.approvedAt, plain.teacherScore], [certificate.code, null, null]);
 });
 
 test('password guessing is slowed down per address', options, async () => {

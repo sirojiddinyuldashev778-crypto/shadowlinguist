@@ -1,3 +1,5 @@
+import { language } from '../i18n/index.js';
+
 // Rhythm is the correlation of two loudness curves; it does not recognise speech.
 // Change this name whenever the scoring changes, so that results from different
 // methods are never mixed in the analysis.
@@ -21,8 +23,8 @@ const postFile = (path, details, name, file) => {
 };
 const own = ({ participantId, token }) => ({ participantId, token });
 
-/** Emails a 4-digit code. Resolves to { seconds }: how long until another one can be asked for. */
-export const sendCode = async (email) => (await postJson('code', { action: 'send', email })).json();
+/** Emails a 4-digit code in the language of the page. Resolves to { seconds }: how long until another one can be asked for. */
+export const sendCode = async (email) => (await postJson('code', { action: 'send', email, lang: language() })).json();
 /** Opens an existing account. Resolves like registerParticipant. */
 export const signIn = async (email, code) => (await postJson('code', { action: 'sign-in', email, code })).json();
 
@@ -43,7 +45,8 @@ export const saveAttempt = async ({ participant, attemptId, lessonId, listenCoun
 export const scoreSpeech = async (participant, attemptId, wav) =>
   (await postFile('score', { ...own(participant), attemptId }, 'speech', wav)).json();
 
-export const loadAttempts = async (participant) => (await (await postJson('progress', own(participant))).json()).attempts;
+/** Resolves to { attempts, certificate }; the certificate is null until it is issued. */
+export const loadAttempts = async (participant) => (await postJson('progress', own(participant))).json();
 export const loadRecording = async (participant, attemptId) =>
   (await postJson('progress', { ...own(participant), attemptId })).blob();
 export const issueCertificate = async (participant) => (await postJson('certificate', own(participant))).json();

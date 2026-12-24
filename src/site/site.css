@@ -252,12 +252,6 @@ dt {
 dd {
   margin: 0;
 }
-.todo {
-  color: var(--ink);
-  opacity: 0.8;
-  border-bottom: 1px dashed;
-  justify-self: start;
-}
 .end {
   flex-direction: column;
   align-items: center;
@@ -704,9 +698,6 @@ button {
   height: 26px;
   fill: currentColor;
 }
-#play {
-  color: var(--ustoz);
-}
 #stop {
   color: var(--siz);
 }
@@ -1101,7 +1092,7 @@ a {
     transform: none;
   }
 }
-#lc span {
+#lc > span {
   display: block;
 }
 #lc button {
@@ -1325,8 +1316,243 @@ header .dars {
   .drill .parts {
     flex-basis: 9em;
   }
-  #lc span {
+  #lc > span {
     display: inline;
+  }
+  #lc > span + span {
     margin-left: 0.5em;
   }
+}
+/* Choosing the language, before anything else */
+body.tanlash header {
+  display: none;
+}
+.tanlov {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 56px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  text-align: center;
+}
+.tanlov h1 span {
+  display: block;
+}
+.tanlov h1 span + span {
+  font-size: 0.55em;
+  margin-top: 0.5em;
+  letter-spacing: 0;
+  color: var(--soft);
+}
+.bayroqlar {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+}
+.bayroqlar button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 72px;
+  padding: 0 20px;
+  border-radius: 18px;
+  font-size: 19px;
+  background: color-mix(in srgb, var(--bg) 62%, rgba(255, 255, 255, 0.16));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.24);
+  transition:
+    box-shadow 0.25s,
+    transform 0.25s;
+}
+.bayroqlar button:hover {
+  box-shadow: inset 0 0 0 1.5px var(--siz);
+  transform: translateY(-2px);
+}
+.bayroqlar .flag {
+  width: 54px;
+  height: 36px;
+  border-radius: 5px;
+}
+#play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+}
+#play.main {
+  color: #0d2526;
+  background: var(--ustoz);
+}
+#play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+/* The way to the gold certificate */
+.yol {
+  padding: 22px 20px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.yol.oltin {
+  box-shadow: inset 0 0 0 1.5px var(--siz);
+}
+.page .yol h2 {
+  margin: 0;
+}
+.yol ol {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.yol li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--soft);
+}
+.yol i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.yol .now {
+  color: var(--ink);
+}
+.yol .now i {
+  box-shadow: inset 0 0 0 2px var(--ustoz);
+}
+.yol .done {
+  color: var(--ink);
+}
+.yol .done i {
+  background: var(--siz);
+  color: #2a1c05;
+  box-shadow: none;
+}
+.faqat {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.lessons h3 {
+  font-size: 18px;
+}
+.lessons .quiet {
+  justify-self: start;
+  padding: 0;
+}
+.lessons .kutish {
+  color: var(--ustoz);
+}
+.ustozdan {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--siz) 12%, transparent);
+}
+.ustozdan strong,
+.ustozdan .yulduz,
+.ustozdan .big {
+  color: var(--siz);
+}
+.ustozdan .big {
+  font-size: 24px;
+}
+.ustozdan ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  max-width: 420px;
+}
+.ustozdan ul li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 2px 0;
+  border: 0;
+}
+.ustozdan q {
+  color: var(--ink);
+}
+.yulduz {
+  letter-spacing: 2px;
+}
+.yulduz i {
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.24);
+}
+.paper .daraja {
+  margin: 4px 0 0;
+  font-weight: 500;
+  color: #0d6f78;
+}
+.paper.gold {
+  background: linear-gradient(150deg, #fbf1d6, #f1dca6 60%, #f8ebc6);
+  outline: 3px solid #b8862b;
+}
+.paper.gold h1,
+.paper.gold .daraja {
+  color: #7a5510;
+}
+.paper .tasdiq {
+  font-weight: 500;
+  color: #4d3508;
+}
+@media (max-width: 899px) {
+  header {
+    padding: 10px 16px 10px 24px;
+  }
+  header .til {
+    margin-left: -8px;
+  }
+}
+@media (max-width: 480px) {
+  body.dars header .til-now span {
+    display: none;
+  }
+}
+@media (min-width: 700px) {
+  .yol ol {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .yol li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .bayroqlar {
+    grid-template-columns: repeat(3, 1fr);
+    max-width: 720px;
+  }
+  .bayroqlar button {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 148px;
+    gap: 14px;
+  }
+  .bayroqlar .flag {
+    width: 84px;
+    height: 56px;
+  }
+}
+#menda {
+  white-space: nowrap;
 }

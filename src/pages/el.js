@@ -4,4 +4,3 @@ export const el = (tag, props = {}, ...children) => {
   node.append(...children);
   return node;
 };
-export const day = (iso) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');

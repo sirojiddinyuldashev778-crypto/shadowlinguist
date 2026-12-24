@@ -1,9 +1,13 @@
 import './pages.css';
 import { LESSONS, wordsOf } from '../data/course.js';
-import { day, el } from './el.js';
+import { CRITERIA, PASS, percentOf, standingOf } from '../data/grading.js';
+import { day, languageSwitch, moment, onLanguage, t } from '../i18n/index.js';
+import { el } from './el.js';
 
 const main = document.getElementById('main');
-const percent = (value) => (value === null ? 'baholanmagan' : `${value}%`);
+const percent = (value) => (value === null ? t('unscored') : `${value}%`);
+// Draws the screen that is open now again, after the language changes
+let redraw = () => {};
 
 const call = async (body) => {
   const response = await fetch('/api/teacher', {
@@ -17,19 +21,24 @@ const call = async (body) => {
 };
 const failed = (error) => {
   if (error.code === 'signed-out') return signIn();
+  redraw = () => failed(error);
   if (error.code === 'off') {
-    return main.replaceChildren(el('h1', { textContent: 'Panel hali yoqilmagan' }), el('p', { textContent: 'Saytga o‘qituvchi paroli qo‘yilmagan.' }));
+    return main.replaceChildren(el('h1', { textContent: t('p.off-h') }), el('p', { textContent: t('p.off') }));
   }
-  return main.replaceChildren(el('p', { className: 'bad', textContent: 'Ma’lumot ochilmadi. Sahifani yangilang.' }));
+  return main.replaceChildren(el('p', { className: 'bad', textContent: t('p.failed') }));
+};
+const live = (node) => {
+  node.setAttribute('role', 'status');
+  return node;
 };
 
-const PROBLEMS = { wrong: 'Parol noto‘g‘ri.', limit: 'Juda ko‘p urinish. 15 daqiqadan keyin qayta kiring.' };
 function signIn() {
+  redraw = signIn;
   const password = el('input', { id: 'parol', type: 'password', autocomplete: 'current-password', required: true });
   const problem = el('p', { className: 'bad' });
   problem.setAttribute('role', 'alert');
-  const button = el('button', { textContent: 'Kirish' });
-  const form = el('form', {}, el('label', { htmlFor: 'parol', textContent: 'Parol' }), password, button, problem);
+  const button = el('button', { textContent: t('p.enter') });
+  const form = el('form', {}, el('label', { htmlFor: 'parol', textContent: t('p.password') }), password, button, problem);
   form.onsubmit = async (event) => {
     event.preventDefault();
     button.disabled = true;
@@ -37,38 +46,51 @@ function signIn() {
       await call({ action: 'sign-in', password: password.value });
       await list();
     } catch (error) {
-      problem.textContent = PROBLEMS[error.code] ?? 'Kirib bo‘lmadi. Qayta urinib ko‘ring.';
+      problem.textContent = t({ wrong: 'p.wrong', limit: 'p.limit' }[error.code] ?? 'p.no-entry');
       button.disabled = false;
     }
   };
-  main.replaceChildren(el('h1', { textContent: 'O‘qituvchi paneli' }), form);
+  main.replaceChildren(el('h1', { textContent: t('p.h') }), form);
   password.focus();
 }
 
+/* ---------- all students, those who need the teacher first ---------- */
+const ORDER = ['ready', 'waiting', 'below', 'learning', 'approved'];
+const badge = (status) => el('span', { className: `holat ${status}`, textContent: t(`s.${status}`) });
+
+const drawList = (students) => {
+  redraw = () => drawList(students);
+  const exit = el('button', { className: 'quiet', textContent: t('p.exit') });
+  exit.onclick = () => call({ action: 'sign-out' }).then(signIn, failed);
+  const head = ['student', 'group', 'lessons', 'graded', 'grade', 'status', 'last'];
+  const sorted = students.toSorted((a, b) =>
+    ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+  const rows = sorted.map((s) => {
+    const name = el('button', { className: 'name', textContent: s.fullName });
+    name.onclick = () => open(s);
+    const cells = [s.academicGroup, `${s.lessons}/${LESSONS.length}`, `${s.graded}/${LESSONS.length}`,
+      s.average === null ? '' : `${s.average}%`, badge(s.status), day(s.lastAt)];
+    return el('tr', {}, el('td', {}, name, el('small', { textContent: s.languageLevel })), ...cells.map((c) => el('td', {}, c)));
+  });
+  main.replaceChildren(
+    el('div', { className: 'bar' }, el('h1', { textContent: t('p.students') }), exit),
+    students.length
+      ? el('div', { className: 'scroll' }, el('table', {},
+        el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col', textContent: t(`p.${h}`) })))), el('tbody', {}, ...rows)))
+      : el('p', { textContent: t('p.none') }),
+  );
+};
 async function list() {
   try {
-    const { students } = await (await call({ action: 'students' })).json();
-    const exit = el('button', { className: 'quiet', textContent: 'Chiqish' });
-    exit.onclick = () => call({ action: 'sign-out' }).then(signIn, failed);
-    const head = ['Talaba', 'Guruh', 'Darslar', 'Urinishlar', 'Talaffuz', 'Ritm', 'Oxirgi mashg‘ulot'];
-    const rows = students.map((s) => {
-      const name = el('button', { className: 'name', textContent: s.fullName });
-      name.onclick = () => open(s);
-      const cells = [s.academicGroup, `${s.lessons}/${LESSONS.length}`, s.attempts,
-        s.attempts ? percent(s.accuracy) : '', s.attempts ? percent(s.rhythm) : '', day(s.lastAt)];
-      return el('tr', {}, el('td', {}, name, el('small', { textContent: s.languageLevel })), ...cells.map((c) => el('td', { textContent: c })));
-    });
-    main.replaceChildren(
-      el('div', { className: 'bar' }, el('h1', { textContent: 'Talabalar' }), exit),
-      students.length
-        ? el('div', { className: 'scroll' }, el('table', {},
-          el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col', textContent: h })))), el('tbody', {}, ...rows)))
-        : el('p', { textContent: 'Hali hech kim ro‘yxatdan o‘tmagan.' }),
-    );
+    drawList((await (await call({ action: 'students' })).json()).students);
   } catch (error) {
     failed(error);
   }
 }
+
+/* ---------- one student ---------- */
+// What is typed but not saved yet, by attempt, so that changing the lesson or the language does not lose it
+const drafts = new Map();
 
 const lessonText = ({ lessonId, words }) => {
   const marks = new Map((words ?? []).filter((w) => w.index !== null).map((w) => [w.index, w]));
@@ -79,68 +101,173 @@ const lessonText = ({ lessonId, words }) => {
   }));
 };
 
-const attemptCard = (attempt) => {
-  const listen = el('button', { className: 'quiet', textContent: 'Ovozini eshitish' });
+const player = (attempt) => {
+  const listen = el('button', { textContent: `▶ ${t('p.play')}` });
   listen.onclick = async () => {
     listen.disabled = true;
     try {
       const blob = await (await call({ action: 'recording', attemptId: attempt.id })).blob();
-      const player = el('audio', { controls: true, src: URL.createObjectURL(blob) });
-      listen.replaceWith(player);
-      await player.play().catch(() => {});
+      const audio = el('audio', { controls: true, src: URL.createObjectURL(blob) });
+      listen.replaceWith(audio);
+      await audio.play().catch(() => {});
     } catch (error) {
       if (error.code === 'signed-out') return failed(error);
-      listen.textContent = 'Ochilmadi, qayta bosing';
+      listen.textContent = t('p.play-failed');
       listen.disabled = false;
     }
   };
-  const id = `izoh-${attempt.id}`;
-  const note = el('textarea', { id, rows: 2, maxLength: 1000, value: attempt.comment ?? '' });
-  const save = el('button', { textContent: 'Izohni saqlash' });
-  const state = el('span', {});
-  state.setAttribute('role', 'status');
-  save.onclick = async () => {
-    save.disabled = true;
-    try {
-      await call({ action: 'comment', attemptId: attempt.id, comment: note.value });
-      state.textContent = 'Saqlandi. Talaba «Natijalarim» sahifasida ko‘radi.';
-    } catch {
-      state.textContent = 'Saqlanmadi. Qayta urinib ko‘ring.';
-    }
-    save.disabled = false;
-  };
-  const scores = [
-    `Talaffuz ${percent(attempt.accuracy)}`,
-    ...[['Ravonlik', attempt.fluency], ['To‘liqlik', attempt.completeness], ['Ohang', attempt.prosody]]
-      .filter(([, value]) => value !== null).map(([name, value]) => `${name} ${value}%`),
-    `Ritm ${attempt.rhythm}%`,
-    `Eshitish soni ${attempt.listenCount ?? 0}`,
-  ];
-  return el('article', {},
-    el('h2', { textContent: `${attempt.lessonId}-dars, ${new Date(attempt.createdAt).toLocaleString('ru-RU')}` }),
-    el('p', { textContent: scores.join(', ') }),
-    lessonText(attempt),
-    listen,
-    el('label', { htmlFor: id, textContent: 'Talabaga izoh' }), note,
-    el('div', { className: 'bar' }, save, state));
+  return listen;
 };
 
+/** Five stars as radio buttons, so that they also work from the keyboard. */
+const starRow = (attempt, name, draft, changed) => {
+  const title = t(`c.${name}`);
+  const labels = [1, 2, 3, 4, 5].map((n) => {
+    const input = el('input', { type: 'radio', name: `${name}-${attempt.id}`, value: n, checked: draft[name] === n });
+    input.setAttribute('aria-label', t('p.stars', { name: title, n }));
+    input.onchange = () => {
+      draft[name] = n;
+      paint();
+      changed();
+    };
+    return el('label', {}, input, el('span', { textContent: '★' }));
+  });
+  const paint = () => labels.forEach((label, i) => label.classList.toggle('on', i < (draft[name] ?? 0)));
+  paint();
+  return el('fieldset', { className: 'stars' }, el('legend', { textContent: title }), el('div', {}, ...labels));
+};
+
+const gradeForm = (attempt, saved) => {
+  if (!drafts.has(attempt.id)) drafts.set(attempt.id, { ...attempt.grade, comment: attempt.comment ?? '' });
+  const draft = drafts.get(attempt.id);
+  const id = `izoh-${attempt.id}`;
+  const total = live(el('p', { className: 'total' }));
+  const note = el('textarea', { id, rows: 3, maxLength: 1000, value: draft.comment });
+  note.oninput = () => (draft.comment = note.value);
+  const save = el('button', { textContent: t('p.save') });
+  const state = live(el('span', {}));
+  const changed = () => {
+    const full = CRITERIA.every((name) => draft[name]);
+    total.textContent = full ? t('p.total', { n: percentOf(draft) }) : t('p.pick');
+    total.classList.toggle('big', full);
+    save.disabled = !full;
+    state.textContent = '';
+  };
+  const form = el('form', { className: 'grade' },
+    el('h3', { textContent: t('p.give') }),
+    ...CRITERIA.map((name) => starRow(attempt, name, draft, changed)), total,
+    el('label', { htmlFor: id, textContent: t('p.comment') }), note,
+    el('div', { className: 'bar' }, save, state));
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    try {
+      const { pronunciation, intonation, fluency, comment } = draft;
+      await call({ action: 'grade', attemptId: attempt.id, pronunciation, intonation, fluency, comment });
+      drafts.delete(attempt.id);
+      await saved();
+    } catch (error) {
+      if (error.code === 'signed-out') return failed(error);
+      state.textContent = t('p.unsaved');
+      save.disabled = false;
+    }
+  };
+  changed();
+  return form;
+};
+
+const attemptCard = (attempt, saved, note) => {
+  const scores = Object.entries({
+    pron: attempt.accuracy, fluency: attempt.fluency, complete: attempt.completeness, prosody: attempt.prosody, rhythm: attempt.rhythm,
+  }).filter(([name, value]) => value !== null || name === 'pron').map(([name, value]) => `${t(`m.${name}`)} ${percent(value)}`);
+  return el('article', {},
+    el('p', { textContent: `${t('p.recorded', { date: moment(attempt.createdAt) })}. ${t('p.listened', { n: attempt.listenCount ?? 0 })}.` }),
+    player(attempt),
+    lessonText(attempt),
+    ...(attempt.words
+      ? [el('p', { className: 'key' }, el('span', { className: 't', textContent: t('unclear') }), el('span', { className: 'u', textContent: t('missing') }))]
+      : []),
+    el('p', { textContent: attempt.grade ? t('p.system', { scores: scores.join(', ') }) : t('p.blind') }),
+    gradeForm(attempt, saved),
+    ...(note ? [live(el('p', { className: 'ok', textContent: t('p.saved') }))] : []));
+};
+
+const certificateBox = (student, { certificate }, { done, graded, average, passed }, refresh) => {
+  const act = (action, text, className) => {
+    const button = el('button', { className, textContent: t(text) });
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        await call({ action, participantId: student.id });
+        await refresh();
+      } catch (error) {
+        if (error.code === 'signed-out') return failed(error);
+        button.disabled = false;
+        problem.textContent = t('p.unsaved');
+      }
+    };
+    return button;
+  };
+  const problem = live(el('span', { className: 'bad' }));
+  const line = (key, params) => el('p', { textContent: t(key, params) });
+  const approved = certificate?.approvedAt;
+  const view = certificate?.code && el('a', { href: `/tekshir?k=${certificate.code}`, target: '_blank', rel: 'noopener', textContent: t('p.cert-open') });
+  return el('article', { className: approved ? 'cert gold' : 'cert' },
+    el('h2', { textContent: t('p.cert') }),
+    certificate ? line('p.cert-system', { date: day(certificate.issuedAt) }) : line(done === LESSONS.length ? 'p.cert-late' : 'p.cert-none'),
+    ...(approved ? [line('p.cert-approved', { name: certificate.approvedBy, date: day(approved), n: certificate.teacherScore })] : []),
+    ...(average === null || approved ? [] : [line('p.average', { a: graded, n: average })]),
+    ...(approved || passed ? [] : [line('p.need', { pass: PASS })]),
+    ...(certificate && !view ? [line('p.cert-code')] : []),
+    el('div', { className: 'bar start' },
+      ...(approved ? [act('withdraw', 'p.withdraw', 'quiet')] : passed ? [act('approve', 'p.approve', '')] : []),
+      ...(view ? [view] : []), problem));
+};
+
+const drawStudent = (student, data, chosen, note = false) => {
+  redraw = () => drawStudent(student, data, chosen);
+  const standing = standingOf(data.attempts, data.certificate?.approvedAt);
+  const lesson = standing.lessons[chosen];
+  const refresh = async (saved) => drawStudent(student, await load(student), chosen, saved);
+  const back = el('button', { className: 'quiet', textContent: `← ${t('p.all')}` });
+  back.onclick = list;
+
+  const tabs = standing.lessons.map(({ attempts, graded, waiting }, i) => {
+    const state = !attempts.length ? t('p.lesson-none')
+      : graded ? `${graded.grade.percent}%${waiting ? `, ${t('p.lesson-new')}` : ''}` : t('p.lesson-wait');
+    const tab = el('button', { className: `tab${waiting ? ' waiting' : ''}` },
+      el('strong', { textContent: t('n-lesson', { n: i + 1 }) }), el('span', { textContent: state }));
+    tab.setAttribute('aria-pressed', i === chosen);
+    tab.onclick = () => drawStudent(student, data, i);
+    return tab;
+  });
+  const [newest, ...older] = lesson.attempts.toReversed();
+  const card = (attempt) => attemptCard(attempt, () => refresh(attempt.id), note === attempt.id);
+
+  main.replaceChildren(
+    back,
+    el('div', { className: 'bar', style: 'margin-top:24px' }, el('h1', { textContent: student.fullName }), badge(standing.status)),
+    el('p', { textContent: [student.academicGroup, student.languageLevel, student.email].filter(Boolean).join(', ') }),
+    certificateBox(student, data, standing, refresh),
+    el('div', { className: 'tabs' }, ...tabs),
+    ...(newest ? [card(newest)] : [el('p', { textContent: t('p.empty') })]),
+    ...(older.length
+      ? [el('details', { open: older.some((a) => a.id === note) }, el('summary', { textContent: t('p.older', { n: older.length }) }), ...older.map(card))]
+      : []),
+  );
+};
+const load = async (student) => (await call({ action: 'student', participantId: student.id })).json();
 async function open(student) {
   try {
-    const { attempts } = await (await call({ action: 'student', participantId: student.id })).json();
-    const back = el('button', { className: 'quiet', textContent: 'Hamma talabalar' });
-    back.onclick = list;
-    main.replaceChildren(
-      back,
-      el('h1', { style: 'margin-top:24px', textContent: student.fullName }),
-      el('p', { textContent: `${student.academicGroup}, ${student.languageLevel}, ${student.email ?? ''}` }),
-      ...(attempts.some((a) => a.words) ? [el('p', {}, el('span', { className: 't', textContent: 'Noaniq aytilgan' }), '  ', el('span', { className: 'u', textContent: 'Tushib qolgan' }))] : []),
-      ...(attempts.length ? attempts.toReversed().map(attemptCard) : [el('p', { textContent: 'Hali yozuv yo‘q.' })]),
-    );
+    const data = await load(student);
+    // Opens at the first lesson that still has to be graded
+    drawStudent(student, data, Math.max(0, standingOf(data.attempts).lessons.findIndex((l) => l.waiting)));
     scrollTo(0, 0);
   } catch (error) {
     failed(error);
   }
 }
 
+languageSwitch(document.getElementById('til'));
+onLanguage(() => redraw());
 list();

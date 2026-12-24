@@ -96,6 +96,19 @@ create table comments (
   body text not null check (char_length(body) between 1 and 1000)
 );
 
+-- Every grading by the teacher is a new row; the newest one counts. The first row of an attempt was given without seeing
+-- the system's scores, so it is the one to use when the two are compared.
+create table grades (
+  id bigint generated always as identity primary key,
+  attempt_id uuid not null references attempts (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  graded_by text not null,
+  pronunciation smallint not null check (pronunciation between 1 and 5),
+  intonation smallint not null check (intonation between 1 and 5),
+  fluency smallint not null check (fluency between 1 and 5)
+);
+create index grades_attempt_idx on grades (attempt_id, id);
+
 -- Failed teacher sign-ins, to slow down password guessing.
 create table teacher_login_failures (
   id bigint generated always as identity primary key,
@@ -104,7 +117,7 @@ create table teacher_login_failures (
 );
 create index teacher_login_failures_idx on teacher_login_failures (source_hash, created_at);
 
--- A snapshot: what the certificate says does not change after it is issued.
+-- A snapshot: the system's scores do not change after it is issued. The teacher's approval is added later.
 create table certificates (
   code text primary key check (code ~ '^[A-Z2-7]{16}$'),
   participant_id uuid not null unique references participants (id) on delete cascade,
@@ -112,7 +125,11 @@ create table certificates (
   full_name text not null,
   accuracy smallint check (accuracy between 0 and 100),
   rhythm smallint not null check (rhythm between 0 and 100),
-  listen_count integer not null check (listen_count >= 0)
+  listen_count integer not null check (listen_count >= 0),
+  -- The teacher's approval, all three set together. Null: only the system has issued the certificate.
+  approved_at timestamptz,
+  approved_by text,
+  teacher_score smallint check (teacher_score between 0 and 100)
 );
 
 commit;
