@@ -3,3 +3,5 @@ The speech model downloaded by scripts/fetch-model.js is a modified copy of anys
 Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa
 (weights stored in 4, 8 or 16 bits, identical tables merged by the Pronunciada project).
 Exercise words in public/audio/mashq were made with Kokoro TTS, Apache License 2.0.
+The background music public/audio/dutor.mp3 was composed for this site and is made by scripts/make-dutor.py; it uses
+no recording by anyone else.
