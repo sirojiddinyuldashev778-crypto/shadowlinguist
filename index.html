@@ -146,6 +146,7 @@
         <form class="reg" id="reg" novalidate>
           <h1>Tanishib olaylik</h1>
           <p>Har javobingiz Registonning bir qismini yoritadi.</p>
+          <button type="button" class="quiet yon" id="borman">Avval ro‘yxatdan o‘tganman</button>
           <label for="ism">Ism va familiya</label><input id="ism" autocomplete="name" required />
           <div class="two">
             <div><label for="guruh">Akademik guruh</label><input id="guruh" autocomplete="off" required /></div>
@@ -177,14 +178,27 @@
         </form>
       </section>
 
+      <section class="step" data-step="kirish">
+        <form class="reg" id="kirf" novalidate>
+          <h1>Yana xush kelibsiz</h1>
+          <p>Ro‘yxatdan o‘tgan emailingizni yozing. Kod yuboramiz va darslaringiz shu qurilmada davom etadi.</p>
+          <label for="kemail">Email</label
+          ><input id="kemail" type="email" inputmode="email" autocomplete="email" required aria-describedby="kexato" />
+          <div class="err" id="kexato" role="alert"></div>
+          <button class="main" id="kirol" disabled>Kod olish</button>
+          <button type="button" class="quiet yon" id="yangi">Birinchi marta kirdim</button>
+        </form>
+      </section>
+
       <section class="step" data-step="kod">
         <form class="reg" id="kodf" novalidate>
           <h1>Emailingizga kelgan kod</h1>
-          <p><span id="kimga"></span> manziliga 4 raqamli kod boradi.</p>
+          <p><span id="kimga"></span> manziliga 4 raqamli kod yubordik. Ko‘rinmasa, Spam papkasini ham qarang.</p>
           <div class="digits" id="digits"></div>
-          <p class="note">Sinov versiyasida email hali yuborilmaydi. Istalgan 4 raqamni yozing.</p>
+          <p class="note">Kod 10 daqiqa ishlaydi.</p>
           <button class="main" id="tasdiq" disabled>Tasdiqlash</button>
           <div class="err" id="kxato" role="alert"></div>
+          <button type="button" class="quiet" id="qayta">Kodni qayta yuborish</button>
           <button type="button" class="quiet" id="ortga">Emailni o‘zgartirish</button>
         </form>
       </section>

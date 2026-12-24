@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { addDevice, checkCode, emailAddress, newToken, verifiedParticipant } from './codeApi.js';
 import { RequestError, answer, integer, oneOf, readMultipart, sha256, text, uuid } from './http.js';
 
 const LEVELS = ['Intermediate', 'Upper Intermediate'];
@@ -15,33 +15,34 @@ const MAX_ATTEMPTS_PER_PARTICIPANT = 100;
 // A score this version does not measure is stored as null, never as a guess.
 const optionalScore = (value, name) => (value == null ? null : integer(value, name, 0, 100));
 
-const email = (value) => {
-  const clean = text(value, 'email', 254);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) throw new RequestError(400, 'Invalid email');
-  return clean;
-};
-
 const register = async ({ db, notify }, form) => {
   const values = [
     text(form.fullName, 'fullName', 120),
     text(form.academicGroup, 'academicGroup', 60),
     oneOf(form.languageLevel, 'languageLevel', LEVELS),
     oneOf(form.gender, 'gender', GENDERS),
-    email(form.email),
+    emailAddress(form.email),
   ];
   if (form.consent !== true) throw new RequestError(400, 'Consent is required');
+
+  const codeId = await checkCode(db, values[4], form.code);
+  // The code proves that the address is theirs, so a second registration opens the first account.
+  const existing = await verifiedParticipant(db, values[4]);
+  if (existing) return addDevice(db, existing, codeId);
 
   const recent = await db.query(
     "select count(*)::int as n from participants where created_at > now() - interval '1 hour'",
   );
   if (recent.rows[0].n >= MAX_REGISTRATIONS_PER_HOUR) throw new RequestError(429, 'Too many registrations');
 
-  const token = randomBytes(32).toString('hex');
+  const token = newToken();
   const { rows } = await db.query(
-    `insert into participants (full_name, academic_group, language_level, gender, email, token_hash)
-     values ($1, $2, $3, $4, $5, $6) returning id`,
-    [...values, sha256(token)],
+    `with used as (update email_codes set used_at = now() where id = $7 and used_at is null returning id)
+     insert into participants (full_name, academic_group, language_level, gender, email, token_hash, email_verified_at)
+     select $1, $2, $3, $4, $5, $6, now() from used returning id`,
+    [...values, sha256(token), codeId],
   );
+  if (!rows[0]) throw new RequestError(400, 'The code is already used', 'expired');
 
   try {
     await notify(`New registration (ShadowLinguist)\nName: ${values[0]}\nGroup/ID: ${values[1]}\nLevel: ${values[2]}`);
@@ -49,16 +50,17 @@ const register = async ({ db, notify }, form) => {
     // The registration is already saved, so a failed notification must not fail it.
     console.error('Telegram notification failed:', error.message);
   }
-  return { participantId: rows[0].id, token };
+  return { participantId: rows[0].id, token, fullName: values[0] };
 };
 
 export const authenticate = async (db, details) => {
   const id = uuid(details.participantId, 'participantId');
-  const given = Buffer.from(sha256(text(details.token, 'token', 200)));
-  const { rows } = await db.query('select token_hash from participants where id = $1', [id]);
-  if (!rows[0] || !timingSafeEqual(given, Buffer.from(rows[0].token_hash))) {
-    throw new RequestError(401, 'Unknown participant');
-  }
+  const { rows } = await db.query(
+    `select 1 from participants where id = $1 and token_hash = $2
+     union all select 1 from participant_devices where participant_id = $1 and token_hash = $2`,
+    [id, sha256(text(details.token, 'token', 200))],
+  );
+  if (!rows[0]) throw new RequestError(401, 'Unknown participant');
   return id;
 };
 
@@ -113,7 +115,7 @@ const saveAttempt = async ({ db }, details, recording) => {
 };
 
 /**
- * JSON body: registers a participant. Multipart body: saves an attempt.
+ * JSON body: registers a participant, with the code sent to their email. Multipart body: saves an attempt.
  * `db` needs a node-postgres style query(sql, values).
  */
 export const handleStudyRequest = (deps, request) => answer(async () => {

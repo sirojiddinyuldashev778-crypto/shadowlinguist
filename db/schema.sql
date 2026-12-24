@@ -12,10 +12,34 @@ create table participants (
   gender text not null check (gender in ('male', 'female')),
   email text check (char_length(email) between 3 and 254),
   consent_at timestamptz not null default now(),
-  token_hash text not null
+  token_hash text not null,
+  -- Set when the address was confirmed with a code. Null for registrations made before codes existed.
+  email_verified_at timestamptz
 );
 
 create index participants_created_at_idx on participants (created_at);
+-- One account per confirmed address.
+create unique index participants_verified_email_idx on participants (email) where email_verified_at is not null;
+
+-- Devices the participant signed in on later; participants.token_hash is the one they registered on.
+create table participant_devices (
+  token_hash text primary key,
+  participant_id uuid not null references participants (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+-- Codes sent by email. Rows older than two days are deleted.
+create table email_codes (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  email text not null,
+  code_hash text not null,
+  source_hash text not null,
+  tries integer not null default 0,
+  used_at timestamptz
+);
+create index email_codes_email_idx on email_codes (email, created_at);
+create index email_codes_created_at_idx on email_codes (created_at);
 
 create table attempts (
   id uuid primary key,

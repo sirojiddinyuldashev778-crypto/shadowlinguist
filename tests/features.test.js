@@ -11,6 +11,7 @@ import { handleScoreRequest } from '../server/scoreApi.js';
 import { createSpeech, readScores, wavSeconds } from '../server/speech.js';
 import { handleStudyRequest } from '../server/studyApi.js';
 import { handleTeacherRequest } from '../server/teacherApi.js';
+import { giveCode } from './giveCode.js';
 import { SOUND_GROUPS, adviceFor, exerciseFor } from '../src/site/tovushlar.js';
 import { toWav } from '../src/site/wav.js';
 import { LESSONS, wordsOf } from '../src/data/course.js';
@@ -46,9 +47,13 @@ const multipart = (details, name, file) => {
   if (file) body.append(name, file, name);
   return new Request('http://localhost/api', { method: 'POST', body });
 };
-const register = async () => (await read(await handleStudyRequest({ db, notify: async () => {} }, json({
-  fullName: 'Olim', academicGroup: '101', languageLevel: 'Intermediate', gender: 'male', email: 'a@example.com', consent: true,
-})))).body;
+const register = async () => {
+  const email = `${randomUUID()}@example.com`;
+  return (await read(await handleStudyRequest({ db, notify: async () => {} }, json({
+    fullName: 'Olim', academicGroup: '101', languageLevel: 'Intermediate', gender: 'male', email, consent: true,
+    code: await giveCode(db, email),
+  })))).body;
+};
 const save = async (who, lessonId, rhythm = 60, listenCount = 2) => {
   const attemptId = randomUUID();
   const { status } = await read(await handleStudyRequest({ db }, multipart({

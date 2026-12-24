@@ -546,6 +546,18 @@ body:not(.dars) #fon {
   display: block;
   margin: 8px auto 0;
 }
+#kirol {
+  margin-top: 22px;
+}
+.reg .yon {
+  display: block;
+  padding: 0;
+  text-align: left;
+}
+.quiet:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 @media (min-width: 900px) {
   .reg {
     right: auto;

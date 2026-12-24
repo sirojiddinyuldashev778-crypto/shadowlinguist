@@ -6,8 +6,8 @@ const SCORING_METHOD = 'rhythm-loudness-v1';
 const send = async (path, options) => {
   const response = await fetch(`/api/${path}`, options);
   if (!response.ok) {
-    const { code } = await response.json().catch(() => ({}));
-    throw Object.assign(new Error(`API answered ${response.status}`), { status: response.status, code });
+    const { code, seconds, left } = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(`API answered ${response.status}`), { status: response.status, code, seconds, left });
   }
   return response;
 };
@@ -21,7 +21,12 @@ const postFile = (path, details, name, file) => {
 };
 const own = ({ participantId, token }) => ({ participantId, token });
 
-/** Saves a registration. Resolves to { participantId, token }. */
+/** Emails a 4-digit code. Resolves to { seconds }: how long until another one can be asked for. */
+export const sendCode = async (email) => (await postJson('code', { action: 'send', email })).json();
+/** Opens an existing account. Resolves like registerParticipant. */
+export const signIn = async (email, code) => (await postJson('code', { action: 'sign-in', email, code })).json();
+
+/** Saves a registration. Resolves to { participantId, token, fullName }, with `returning` for an account that existed. */
 export const registerParticipant = async (form) => (await postJson('study', form)).json();
 
 /** Saves the result and the recording. Safe to repeat with the same attemptId. */

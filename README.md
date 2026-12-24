@@ -26,6 +26,13 @@ npm run build
 TEST_DATABASE_URL=postgres://... npm test   # needs an empty scratch database
 ```
 
+## Email codes
+
+Registration needs a 4-digit code sent to the student's email through [Resend](https://resend.com) (free plan: 100
+emails a day). The same kind of code signs a registered student in on another device. Four digits are easy to guess, so
+a code lasts 10 minutes and 5 tries, and an address gets 6 codes and 10 wrong tries a day. The limits are at the top of
+`server/codeApi.js`.
+
 ## Scores
 
 Pronunciation is scored by [Pronunciada](https://pronunciada.dev) inside `api/score.js`; the audio goes to no other

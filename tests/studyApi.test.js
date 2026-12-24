@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { handleStudyRequest } from '../server/studyApi.js';
+import { giveCode } from './giveCode.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const options = { skip: url ? false : 'TEST_DATABASE_URL is not set' };
@@ -24,8 +25,11 @@ const post = async (init) => {
   const response = await handleStudyRequest({ db, notify: (text) => notify(text) }, request);
   return { status: response.status, body: await response.json() };
 };
-const person = { fullName: "O'g'iloy <b>", academicGroup: '101', languageLevel: 'Intermediate', gender: 'female', email: 'a@example.com', consent: true };
-const register = (changes) => post({ body: JSON.stringify({ ...person, ...changes }) });
+const person = { fullName: "O'g'iloy <b>", academicGroup: '101', languageLevel: 'Intermediate', gender: 'female', consent: true };
+const register = async (changes) => {
+  const email = `${randomUUID()}@example.com`;
+  return post({ body: JSON.stringify({ ...person, email, code: await giveCode(db, email), ...changes }) });
+};
 const attempt = (participant, changes, audio = new Blob(['sound'], { type: 'audio/webm' })) => {
   const body = new FormData();
   body.append('details', JSON.stringify({

@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { LESSONS, wordsOf } from '../data/course.js';
 import { createExercises } from './mashq.js';
 import { createResults } from './natijalar.js';
-import { issueCertificate, registerParticipant, saveAttempt, scoreSpeech } from './studyApi.js';
+import { issueCertificate, loadAttempts, registerParticipant, saveAttempt, scoreSpeech, sendCode, signIn } from './studyApi.js';
 import { adviceFor, exerciseFor } from './tovushlar.js';
 import { speechFrom } from './wav.js';
 
@@ -272,6 +272,8 @@ function scenes() {
 }
 // Steps that are a page of text over a dimmed picture
 const PAGES = ['mashq', 'natijalar'];
+// The steps before the first lesson
+const ENTRY = ['royxat', 'kirish', 'kod'];
 function view() {
   const wide = W >= 900,
     s = st.step; // returns size, horizon, x, tile
@@ -283,7 +285,7 @@ function view() {
       g = (n) => lerp(S[i][n], S[j][n], f);
     return [g('k'), 1 - 2 * g('y'), g('x') * 2 - 1, g('t')];
   }
-  if (s === 'royxat' || s === 'kod')
+  if (ENTRY.includes(s))
     return wide
       ? [Math.min(W * 0.33, H * 0.6), 1 - 2 * (s === 'kod' ? 0.62 : 0.76), 0.4, 0]
       : s === 'kod'
@@ -346,7 +348,7 @@ function draw(t, dt) {
       : st.tile + Math.sign(tt - st.tile) * Math.min(Math.abs(tt - st.tile), dt / 2.4);
   st.ghost = ease(
     st.ghost,
-    { sayt: 0.6, royxat: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
+    { sayt: 0.6, royxat: 0.45, kirish: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
       st.step
     ] ?? 0.2,
     2,
@@ -620,7 +622,7 @@ fetch('/scene/ovoz.bin')
     paint();
   });
 function paint() {
-  if (!show0 || !['sayt', 'royxat', 'kod'].includes(st.step)) return;
+  if (!show0 || !['sayt', ...ENTRY].includes(st.step)) return;
   const n = COLS * BANDS;
   for (let i = 0; i < n; i++) {
     spec[i * 2] = show0[i];
@@ -652,7 +654,7 @@ function tick(dt) {
   let lv = 0;
   const now = ctx ? ctx.currentTime : 0;
   if (st.step === 'sayt') lv = opening(dt) || 0;
-  else if (st.step === 'royxat' || st.step === 'kod') {
+  else if (ENTRY.includes(st.step)) {
     st.fa = 1;
     const c = st.step === 'kod',
       a = c ? 1.1 : (reg.done / 6) * 1.02,
@@ -760,11 +762,13 @@ function finish() {
         ? 'Ohang o‘xshash. Yana bir marta eshitib ko‘ring.'
         : 'Ustozni yana tinglab, qaytadan ayting.';
   results[L] = { r, count, demo, a: env[0].slice(), b: env[1].slice() };
-  keep('sl-r', JSON.stringify(results.map((x) => ({ ...x, a: round(x.a), b: round(x.b) }))));
+  saveResults();
   natija();
   store(recording, r);
   go('natija');
 }
+const saveResults = () =>
+  keep('sl-r', JSON.stringify(results.map((x) => (x?.a ? { ...x, a: round(x.a), b: round(x.b) } : x))));
 const round = (a) => Array.from(a, (v) => Math.round(v * 1e4) / 1e4);
 // Saves the attempt; the same id is reused, so a retry never stores it twice
 let participant = null,
@@ -898,8 +902,8 @@ function go(s) {
   document.body.classList.toggle('dars', s !== 'sayt');
   exercises.stop();
   myResults.stop();
-  $('dars').hidden = ['royxat', 'kod', 'sertifikat', ...PAGES].includes(s);
-  $('menda').hidden = !participant || ['royxat', 'kod', 'yozish', 'natijalar'].includes(s);
+  $('dars').hidden = [...ENTRY, 'sertifikat', ...PAGES].includes(s);
+  $('menda').hidden = !participant || [...ENTRY, 'yozish', 'natijalar'].includes(s);
   $('dars').textContent = L + 1 + '-dars';
   picked = s === 'natija' ? picked : -1;
   setMarks();
@@ -918,9 +922,10 @@ const lesson = () => {
   go('tinglash');
   listen();
 };
-// Registration. The 4-digit code is not sent yet: any four digits pass
-const reg = { done: 0, digits: 0, ok: false },
-  mail = () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('email').value.trim());
+// Registration, or signing in on another device: both need the 4-digit code sent by email
+const reg = { done: 0, digits: 0, ok: false, from: 'royxat', email: '' },
+  EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+  mail = () => EMAIL.test($('email').value.trim());
 const start = () => {
   if (reg.ok) return lesson();
   go('royxat');
@@ -949,10 +954,75 @@ $('email').onblur = () => {
 $('reg').onsubmit = (e) => {
   e.preventDefault();
   if (reg.done < 6) return;
-  $('kimga').textContent = $('email').value.trim();
+  askCode('royxat', $('email').value.trim(), $('kodol'), $('exato'));
+};
+$('borman').onclick = () => {
+  if (mail()) $('kemail').value = $('email').value.trim();
+  $('kemail').oninput();
+  go('kirish');
+  $('kemail').focus({ preventScroll: true });
+};
+$('yangi').onclick = () => go('royxat');
+$('kemail').oninput = () => {
+  $('kirol').disabled = !EMAIL.test($('kemail').value.trim());
+  $('kexato').textContent = '';
+};
+$('kirf').onsubmit = (e) => {
+  e.preventDefault();
+  if (!$('kirol').disabled) askCode('kirish', $('kemail').value.trim(), $('kirol'), $('kexato'));
+};
+const CODE_ERRORS = {
+  expired: 'Bu kod endi ishlamaydi. Yangi kod oling.',
+  limit: 'Bu email uchun bugungi urinishlar tugadi. Ertaga qayta kiring.',
+  busy: 'Hozir juda ko‘p kod so‘raldi. Birozdan keyin qayta urining.',
+  off: 'Email yuborish hali ulanmagan.',
+  'not-sent': 'Kod yuborilmadi. Emailni tekshirib, qayta bosing.',
+};
+const codeError = (e) =>
+  e.code === 'wrong'
+    ? `Kod noto‘g‘ri. Yana ${e.left} marta urinish mumkin.`
+    : (CODE_ERRORS[e.code] ?? 'Server javob bermadi. Internetni tekshirib, qayta bosing.');
+let codeAt = 0; // when another code can be asked for
+const countdown = () => {
+  const left = Math.ceil((codeAt - Date.now()) / 1000);
+  $('qayta').disabled = left > 0;
+  $('qayta').textContent = left > 0 ? `Kodni qayta yuborish (${left} s)` : 'Kodni qayta yuborish';
+  if (left > 0) setTimeout(countdown, 500);
+};
+const clearDigits = () => {
+  D.forEach((d) => (d.value = ''));
+  count4();
+};
+async function askCode(from, email, button, error) {
+  const label = button.textContent,
+    step = st.step;
+  button.disabled = true;
+  button.textContent = 'Yuborilmoqda';
+  error.textContent = '';
+  try {
+    codeAt = Date.now() + (await sendCode(email)).seconds * 1000;
+  } catch (e) {
+    // The code sent a moment ago still works
+    if (e.code !== 'wait') {
+      if (st.step === step) error.textContent = codeError(e);
+      return;
+    }
+    codeAt = Date.now() + e.seconds * 1000;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+  if (st.step !== step) return;
+  reg.from = from;
+  reg.email = email;
+  $('kimga').textContent = email;
+  $('kxato').textContent = '';
+  clearDigits();
+  countdown();
   go('kod');
   D[0].focus({ preventScroll: true });
-};
+}
+$('qayta').onclick = () => askCode(reg.from, reg.email, $('qayta'), $('kxato')).then(countdown);
 $('digits').innerHTML = [1, 2, 3, 4]
   .map(
     (i) =>
@@ -988,33 +1058,57 @@ $('kodf').onsubmit = async (e) => {
   const f = $('reg'),
     fullName = $('ism').value.trim();
   $('tasdiq').disabled = true;
-  $('tasdiq').textContent = 'Saqlanmoqda';
+  $('tasdiq').textContent = 'Tekshirilmoqda';
   $('kxato').textContent = '';
+  const code = D.map((d) => d.value).join('');
   try {
-    const saved = await registerParticipant({
-      fullName,
-      academicGroup: $('guruh').value.trim(),
-      email: $('email').value.trim(),
-      gender: f.jins.value === 'a' ? 'female' : 'male',
-      languageLevel: f.daraja.value === 'i' ? 'Intermediate' : 'Upper Intermediate',
-      consent: $('roz').checked,
-    });
-    participant = { ...saved, fullName };
+    const saved =
+      reg.from === 'kirish'
+        ? await signIn(reg.email, code)
+        : await registerParticipant({
+            fullName,
+            academicGroup: $('guruh').value.trim(),
+            email: reg.email,
+            gender: f.jins.value === 'a' ? 'female' : 'male',
+            languageLevel: f.daraja.value === 'i' ? 'Intermediate' : 'Upper Intermediate',
+            consent: $('roz').checked,
+            code,
+          });
+    participant = { participantId: saved.participantId, token: saved.token, fullName: saved.fullName };
     keep('sl-p', JSON.stringify(participant));
+    $('ism').value = saved.fullName;
     reg.ok = true;
+    if (saved.returning) await restore();
     lesson();
-  } catch {
-    $('kxato').textContent = 'Saqlab bo‘lmadi. Internetni tekshirib, qayta bosing.';
+  } catch (e) {
+    if (e.code === 'unknown') {
+      $('email').value = reg.email;
+      check();
+      go('royxat');
+      $('exato').textContent = 'Bu email hali ro‘yxatdan o‘tmagan. Shu formani to‘ldiring.';
+      return;
+    }
+    $('kxato').textContent = codeError(e);
+    clearDigits();
+    D[0].focus({ preventScroll: true });
   } finally {
-    $('tasdiq').disabled = false;
+    $('tasdiq').disabled = reg.digits < 4;
     $('tasdiq').textContent = 'Tasdiqlash';
   }
 };
+// Brings the finished lessons to a new device. The loudness curves stay on the device that recorded them.
+async function restore() {
+  results = [];
+  try {
+    for (const a of await loadAttempts(participant)) results[a.lessonId - 1] = { r: a.rhythm, count: a.listenCount ?? 0 };
+  } catch { /* the lessons then start from the first one; nothing saved is lost */ }
+  saveResults();
+  L = Math.min(4, results.length);
+}
 $('ortga').onclick = () => {
-  D.forEach((d) => (d.value = ''));
-  count4();
-  go('royxat');
-  $('email').focus();
+  clearDigits();
+  go(reg.from);
+  $(reg.from === 'kirish' ? 'kemail' : 'email').focus();
 };
 $('home').onclick = () => {
   off();
@@ -1064,6 +1158,8 @@ const forget = () => {
   reg.digits = 0;
   $('reg').reset();
   $('kodf').reset();
+  $('kirf').reset();
+  $('kirol').disabled = true;
   $('kodol').disabled = $('tasdiq').disabled = true;
   wipe(0);
   wipe(1);
@@ -1221,13 +1317,16 @@ function koshin() {
 function sertifikat() {
   const n = COLS * BANDS,
     base = Array.from({ length: COLS }, (_, i) => (show0 ? show0[n + i] / 255 : 0.4));
-  let sample = false;
+  let sample = false,
+    elsewhere = 0;
   const five = NTH.map((_, l) => {
-      if (results[l]) {
-        sample ||= results[l].demo;
-        return results[l];
+      const own = results[l];
+      if (own?.a) {
+        sample ||= own.demo;
+        return own;
       }
-      sample = true;
+      if (own) elsewhere++;
+      else sample = true;
       const a = base.map((_, i) => base[(i * (l % 2 ? -1 : 1) + l * 61 + COLS * 2) % COLS]);
       return { r: 0, count: 0, a, b: a.map((v, i) => v * (0.7 + 0.3 * Math.sin(i * 0.31 + l))) };
     }),
@@ -1261,8 +1360,10 @@ function sertifikat() {
     listenCount: done.reduce((a, d) => a + d.count, 0),
   });
   $('cap').textContent = sample
-    ? `Namuna: ${done.filter((d) => !d.demo).length} ta halqa sizning ovozingizdan, qolgani to‘ldirib ko‘rsatilgan.`
-    : 'Naqsh ovozingizdan chizilgan. Har halqa bitta dars: feruza ustozniki, oltin sizniki.';
+    ? `Namuna: ${done.filter((d) => d.a && !d.demo).length} ta halqa sizning ovozingizdan, qolgani to‘ldirib ko‘rsatilgan.`
+    : elsewhere
+      ? `Baholar sizniki. ${elsewhere} ta dars boshqa qurilmada yozilgan, ularning halqalari namuna shaklida.`
+      : 'Naqsh ovozingizdan chizilgan. Har halqa bitta dars: feruza ustozniki, oltin sizniki.';
   go('sertifikat');
   certify();
 }

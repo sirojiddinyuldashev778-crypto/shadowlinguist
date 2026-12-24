@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class RequestError extends Error {
-  /** `code` lets the page tell apart answers that share a status. */
-  constructor(status, message, code) {
+  /** `code` lets the page tell apart answers that share a status; `details` are sent along with it. */
+  constructor(status, message, code, details) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -57,7 +58,7 @@ export const answer = async (route) => {
     return result instanceof Response ? result : Response.json(result);
   } catch (error) {
     if (error instanceof RequestError) {
-      return Response.json({ error: error.message, code: error.code }, { status: error.status });
+      return Response.json({ ...error.details, error: error.message, code: error.code }, { status: error.status });
     }
     console.error('API failed:', error);
     return Response.json({ error: 'Something went wrong' }, { status: 500 });
