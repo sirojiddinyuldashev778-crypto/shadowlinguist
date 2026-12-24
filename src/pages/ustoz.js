@@ -35,10 +35,13 @@ const live = (node) => {
 function signIn() {
   redraw = signIn;
   const password = el('input', { id: 'parol', type: 'password', autocomplete: 'current-password', required: true });
+  const show = el('input', { type: 'checkbox' });
+  show.onchange = () => (password.type = show.checked ? 'text' : 'password');
   const problem = el('p', { className: 'bad' });
   problem.setAttribute('role', 'alert');
   const button = el('button', { textContent: t('p.enter') });
-  const form = el('form', {}, el('label', { htmlFor: 'parol', textContent: t('p.password') }), password, button, problem);
+  const form = el('form', {}, el('label', { htmlFor: 'parol', textContent: t('p.password') }), password,
+    el('label', { className: 'show' }, show, t('p.show')), button, problem);
   form.onsubmit = async (event) => {
     event.preventDefault();
     button.disabled = true;

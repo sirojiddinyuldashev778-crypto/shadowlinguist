@@ -355,6 +355,7 @@ export const TEXTS = {
   'p.off': ['Saytga o‘qituvchi paroli qo‘yilmagan.', 'На сайте не задан пароль преподавателя.', 'No teacher’s password is set on the site.'],
   'p.failed': ['Ma’lumot ochilmadi. Sahifani yangilang.', 'Данные не открылись. Обновите страницу.', 'The data did not open. Refresh the page.'],
   'p.password': ['Parol', 'Пароль', 'Password'],
+  'p.show': ['Parolni ko‘rsatish', 'Показать пароль', 'Show the password'],
   'p.enter': ['Kirish', 'Войти', 'Sign in'],
   'p.wrong': ['Parol noto‘g‘ri.', 'Неверный пароль.', 'Wrong password.'],
   'p.limit': ['Juda ko‘p urinish. 15 daqiqadan keyin qayta kiring.', 'Слишком много попыток. Попробуйте через 15 минут.', 'Too many tries. Come back in 15 minutes.'],
