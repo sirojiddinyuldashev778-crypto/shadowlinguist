@@ -193,7 +193,13 @@ test('the teacher panel is closed without a session', options, async () => {
   assert.equal((await ask({ action: 'students' }, { cookie: later })).status, 401);
   assert.equal((await ask({ action: 'students' }, signedIn, 'another long password')).status, 401);
 
-  const list = (await ask({ action: 'students' }, signedIn)).body.students;
+  // Every visit starts the 90 days again
+  const visit = await ask({ action: 'students' }, signedIn);
+  assert.match(visit.headers.get('set-cookie'), /Max-Age=7776000;/);
+  const renewed = { cookie: visit.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await ask({ action: 'students' }, renewed)).status, 200);
+  assert.equal((await ask({ action: 'students' }, renewed, 'another long password')).status, 401);
+  const list = visit.body.students;
   assert.ok(list.some((s) => s.id === who.participantId && s.attempts === 1));
   assert.ok(!JSON.stringify(list).includes('token'));
   assert.equal((await ask({ action: 'recording', attemptId }, signedIn)).body, 'sound 1');

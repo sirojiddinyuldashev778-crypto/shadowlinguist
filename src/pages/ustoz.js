@@ -34,20 +34,26 @@ const live = (node) => {
 
 function signIn() {
   redraw = signIn;
-  const password = el('input', { id: 'parol', type: 'password', autocomplete: 'current-password', required: true });
+  // Password managers save and fill a password only together with a name, so the form carries a fixed one
+  const name = el('input', { className: 'nom', name: 'username', autocomplete: 'username', value: 'ustoz', readOnly: true, tabIndex: -1 });
+  name.setAttribute('aria-hidden', 'true');
+  const password = el('input', { id: 'parol', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const show = el('input', { type: 'checkbox' });
   show.onchange = () => (password.type = show.checked ? 'text' : 'password');
   const problem = el('p', { className: 'bad' });
   problem.setAttribute('role', 'alert');
   const button = el('button', { textContent: t('p.enter') });
-  const form = el('form', {}, el('label', { htmlFor: 'parol', textContent: t('p.password') }), password,
+  const form = el('form', {}, name, el('label', { htmlFor: 'parol', textContent: t('p.password') }), password,
     el('label', { className: 'show' }, show, t('p.show')), button, problem);
   form.onsubmit = async (event) => {
     event.preventDefault();
     button.disabled = true;
+    show.checked = false;
+    password.type = 'password';
     try {
       await call({ action: 'sign-in', password: password.value });
-      await list();
+      // Loading the page again is what makes the browser offer to save the password
+      location.reload();
     } catch (error) {
       problem.textContent = t({ wrong: 'p.wrong', limit: 'p.limit' }[error.code] ?? 'p.no-entry');
       button.disabled = false;

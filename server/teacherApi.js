@@ -6,7 +6,8 @@ import { RequestError, answer, integer, readJson, sha256, text, uuid } from './h
 import { attemptsOf, recordingResponse } from './progressApi.js';
 
 const COOKIE = 'sl_teacher';
-const SESSION_SECONDS = 12 * 60 * 60;
+// A device stays signed in: every visit starts these 90 days again. Signing out or a new password ends it.
+const SESSION_SECONDS = 90 * 24 * 60 * 60;
 const MIN_PASSWORD = 12;
 const MAX_FAILURES = 10; // per address in 15 minutes
 
@@ -14,6 +15,10 @@ const same = (a, b) => timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha25
 // Signed with the password, so changing it signs everyone out.
 const sign = (expires, password) => createHmac('sha256', `teacher-session:${password}`).update(String(expires)).digest('hex');
 const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/api/teacher; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
+const withSession = (result, password) => {
+  const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
+  return Response.json(result, { headers: { 'Set-Cookie': cookie(`${expires}.${sign(expires, password)}`, SESSION_SECONDS) } });
+};
 
 const signIn = async ({ db, password }, body, request) => {
   // Vercel sets this header itself; a visitor cannot choose it.
@@ -27,8 +32,7 @@ const signIn = async ({ db, password }, body, request) => {
     await db.query('insert into teacher_login_failures (source_hash) values ($1)', [source]);
     throw new RequestError(401, 'Wrong password', 'wrong');
   }
-  const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
-  return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie(`${expires}.${sign(expires, password)}`, SESSION_SECONDS) } });
+  return withSession({ ok: true }, password);
 };
 
 const requireSession = (request, password) => {
@@ -140,7 +144,7 @@ export const handleTeacherRequest = ({ db, password }, request) => answer(async 
   if (body.action === 'sign-out') return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie('', 0) } });
   requireSession(request, password);
   switch (body.action) {
-    case 'students': return students(db);
+    case 'students': return withSession(await students(db), password); // the first request of every visit
     case 'student': return student(db, uuid(body.participantId, 'participantId'));
     case 'recording': return recordingResponse(db, body.attemptId);
     case 'grade': return grade(db, body);
