@@ -20,7 +20,7 @@ export const toWav = (samples) => {
   return new Uint8Array(view.buffer);
 };
 
-/** Part of a recording as the WAV file the speech service needs, and the same sound for playing back. */
+/** Part of a recording as the WAV file our scoring needs, and the same sound for playing back. */
 export const speechFrom = async (ctx, blob, from = 0, seconds = 28) => {
   const whole = await ctx.decodeAudioData(await blob.arrayBuffer());
   const length = Math.min(seconds, whole.duration - from);

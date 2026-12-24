@@ -53,21 +53,9 @@ create table assessments (
   completeness smallint check (completeness between 0 and 100),
   prosody smallint check (prosody between 0 and 100),
   overall smallint check (overall between 0 and 100),
-  -- [{ index, word, accuracy, error, start, duration, phonemes: [[name, score]] }]; index is the word's place in the lesson.
+  -- [{ index, word, accuracy, error, start, duration }]; index is the word's place in the lesson.
   words jsonb not null
 );
-
--- Single-word exercises. The audio is scored and not kept.
-create table drill_attempts (
-  id bigint generated always as identity primary key,
-  participant_id uuid not null references participants (id) on delete cascade,
-  created_at timestamptz not null default now(),
-  word text not null check (char_length(word) between 1 and 40),
-  accuracy smallint not null check (accuracy between 0 and 100),
-  -- Lowest score among the sounds this word practises. Null when the service did not return them.
-  sound_score smallint check (sound_score between 0 and 100)
-);
-create index drill_attempts_participant_idx on drill_attempts (participant_id, created_at);
 
 -- Every request sent for scoring, to stay inside the monthly allowance.
 create table scoring_usage (

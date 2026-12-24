@@ -1,9 +1,9 @@
-import { createAzureSpeech } from '../server/azureSpeech.js';
 import { db } from '../server/db.js';
 import { handleScoreRequest } from '../server/scoreApi.js';
+import { createSpeech } from '../server/speech.js';
 
-const assess = createAzureSpeech({ key: process.env.AZURE_SPEECH_KEY, region: process.env.AZURE_SPEECH_REGION });
-// The free tier includes 5 hours a month; stop a little earlier.
-const monthlySeconds = Number(process.env.AZURE_SPEECH_MONTHLY_SECONDS) || 4.5 * 3600;
+const assess = createSpeech();
+// 8 hours of speech: about 2,400 lessons a month. It keeps scoring inside the free plan's 4 processor hours.
+const monthlySeconds = 8 * 3600;
 
 export const POST = (request) => handleScoreRequest({ db, assess, monthlySeconds }, request);

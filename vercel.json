@@ -3,5 +3,5 @@
   "framework": "vite",
   "regions": ["fra1"],
   "cleanUrls": true,
-  "git": { "deploymentEnabled": { "ustunliklar": false } }
+  "functions": { "api/score.js": { "includeFiles": "{server/model/**,server/targets.json,node_modules/pronunciada/**}", "maxDuration": 60 } }
 }

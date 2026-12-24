@@ -127,15 +127,14 @@ const attemptCard = (attempt) => {
 
 async function open(student) {
   try {
-    const { attempts, drills } = await (await call({ action: 'student', participantId: student.id })).json();
+    const { attempts } = await (await call({ action: 'student', participantId: student.id })).json();
     const back = el('button', { className: 'quiet', textContent: 'Hamma talabalar' });
     back.onclick = list;
     main.replaceChildren(
       back,
       el('h1', { style: 'margin-top:24px', textContent: student.fullName }),
       el('p', { textContent: `${student.academicGroup}, ${student.languageLevel}, ${student.email ?? ''}` }),
-      ...(attempts.some((a) => a.words) ? [el('p', {}, el('span', { className: 't', textContent: 'Xato talaffuz' }), '  ', el('span', { className: 'u', textContent: 'Tushib qolgan' }))] : []),
-      ...(drills.length ? [el('p', { textContent: `Mashqlardagi eng yaxshi natija: ${drills.map((d) => `${d.word} ${d.best}%`).join(', ')}` })] : []),
+      ...(attempts.some((a) => a.words) ? [el('p', {}, el('span', { className: 't', textContent: 'Noaniq aytilgan' }), '  ', el('span', { className: 'u', textContent: 'Tushib qolgan' }))] : []),
       ...(attempts.length ? attempts.toReversed().map(attemptCard) : [el('p', { textContent: 'Hali yozuv yo‘q.' })]),
     );
     scrollTo(0, 0);

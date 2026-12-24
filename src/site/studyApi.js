@@ -20,7 +20,6 @@ const postFile = (path, details, name, file) => {
   return send(path, { method: 'POST', body });
 };
 const own = ({ participantId, token }) => ({ participantId, token });
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Saves a registration. Resolves to { participantId, token }. */
 export const registerParticipant = async (form) => (await postJson('study', form)).json();
@@ -35,17 +34,9 @@ export const saveAttempt = async ({ participant, attemptId, lessonId, listenCoun
   return (await postFile('study', details, 'recording', recording)).json();
 };
 
-/** Scores speech; `what` is { attemptId } or { drill }. The free service takes one request at a time, so a busy answer is retried. */
-export const scoreSpeech = async (participant, what, wav) => {
-  for (let i = 1; ; i++) {
-    try {
-      return await (await postFile('score', { ...own(participant), ...what }, 'speech', wav)).json();
-    } catch (error) {
-      if (error.code !== 'busy' || i === 7) throw error;
-      await wait(i * 1000 + Math.random() * 1500);
-    }
-  }
-};
+/** Scores the recording of a saved attempt. */
+export const scoreSpeech = async (participant, attemptId, wav) =>
+  (await postFile('score', { ...own(participant), attemptId }, 'speech', wav)).json();
 
 export const loadAttempts = async (participant) => (await (await postJson('progress', own(participant))).json()).attempts;
 export const loadRecording = async (participant, attemptId) =>

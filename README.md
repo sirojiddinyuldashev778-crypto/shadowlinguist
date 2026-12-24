@@ -28,10 +28,22 @@ TEST_DATABASE_URL=postgres://... npm test   # needs an empty scratch database
 
 ## Scores
 
-Pronunciation comes from Azure Speech pronunciation assessment and is stored in `assessments`, one row per attempt.
-An attempt without a row was not scored; it is never filled with an estimate. Word stress is not scored by the service,
-so the site only teaches it. `attempts.rhythm` compares loudness curves and does not recognise speech.
-Exercise words are scored too (`drill_attempts`), but their audio is not kept.
+Pronunciation is scored by [Pronunciada](https://pronunciada.dev) inside `api/score.js`; the audio goes to no other
+company. The result is stored in `assessments`, one row per attempt. An attempt without a row was not scored; it is
+never filled with an estimate. `npm run build` downloads the model (`scripts/fetch-model.js`). After changing a lesson
+text run `scripts/make-targets.py`.
+
+Measured on 2026-12-24 with open recordings rated by experts, none of them by Uzbek speakers:
+
+- overall score against the experts' accuracy: correlation 0.80 (speechocean762, 900 recordings, Mandarin speakers;
+  the model's calibration used other recordings of the same collection)
+- words marked "Noaniq aytilgan" (probability under 0.3): 86% right on L2-ARCTIC, 56% on speechocean762, but they are
+  only 5% and 41% of the words the experts marked. An unmarked word may still be wrong
+- single sounds (th, w, v) and word stress: not reliable, so the site teaches them and does not score them
+- the teacher's own recordings get about 89%, so 100% is not the practical top
+
+`attempts.rhythm` compares loudness curves and does not recognise speech.
+Exercise recordings stay in the browser.
 
 `attempts.scoring_method` says how a row was scored. `heuristic-v1` estimates scores from
 word length, timing and volume. It does not recognise speech, so it is not a measure of pronunciation.

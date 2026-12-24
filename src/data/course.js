@@ -156,10 +156,3 @@ export const LESSONS = [
 ];
 
 export const wordsOf = (lesson) => lesson.text.split(' ');
-
-// Sounds that Uzbek does not have. target: the sounds to score, in the service's own names for US English.
-// Audio: public/audio/mashq/WORD.mp3 (made with Kokoro TTS, Apache 2.0).
-export const DRILLS = {
-  think: ['th'], three: ['th'], month: ['th'], this: ['dh'], they: ['dh'], mother: ['dh'],
-  west: ['w'], wine: ['w'], window: ['w'], vest: ['v'], vine: ['v'], village: ['v'],
-};

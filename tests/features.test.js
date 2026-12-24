@@ -1,15 +1,17 @@
 // Needs an empty scratch database: TEST_DATABASE_URL=postgres://... npm test
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
-import { createAzureSpeech, readAssessment, wavSeconds } from '../server/azureSpeech.js';
 import { handleCertificateRequest } from '../server/certificateApi.js';
+import { RequestError } from '../server/http.js';
 import { handleProgressRequest } from '../server/progressApi.js';
 import { handleScoreRequest } from '../server/scoreApi.js';
+import { createSpeech, readScores, wavSeconds } from '../server/speech.js';
 import { handleStudyRequest } from '../server/studyApi.js';
 import { handleTeacherRequest } from '../server/teacherApi.js';
+import { SOUND_GROUPS, adviceFor, exerciseFor } from '../src/site/tovushlar.js';
 import { toWav } from '../src/site/wav.js';
 import { LESSONS, wordsOf } from '../src/data/course.js';
 
@@ -56,42 +58,53 @@ const save = async (who, lessonId, rhythm = 60, listenCount = 2) => {
   return attemptId;
 };
 
-// The shape documented for the REST API: scores directly on each object.
+// The shape of the model's answer.
 const answerFor = (text, changes = {}) => ({
-  RecognitionStatus: 'Success',
-  NBest: [{
-    AccuracyScore: 81.4, FluencyScore: 90, CompletenessScore: 96, ProsodyScore: 70.2, PronScore: 80,
-    Words: text.split(' ').map((word, i) => ({
-      Word: word.toLowerCase().replace(/[.,]/g, ''), Offset: i * 1e6, Duration: 5e5, AccuracyScore: 95, ErrorType: 'None',
-      Phonemes: [{ Phoneme: 'th', AccuracyScore: 41.6 }], ...changes[i],
-    })),
-  }],
+  completeness: 0.96,
+  scores: { accuracy: 0.814, fluency: 0.9, prosodic: 0.702, total: 0.8 },
+  words: text.split(' ').map((word, i) => ({
+    text: word.replace(/[.,]/g, ''), prob: 0.98, score: 9.51, omitted: false, start: i, end: i + 0.456, ...changes[i],
+  })),
 });
-const fake = (respond) => createAzureSpeech({ key: 'k', region: 'r', fetch: async (address, init) => respond(address, init) });
-const good = fake((_, init) => {
-  const { ReferenceText } = JSON.parse(Buffer.from(init.headers['Pronunciation-Assessment'], 'base64'));
-  return Response.json(answerFor(ReferenceText));
-});
+const good = async (wav, text) => readScores(answerFor(text));
 const scoreWith = async (assess, details, file = speech(), monthlySeconds = 1e6) =>
   read(await handleScoreRequest({ db, assess, monthlySeconds }, multipart(details, 'speech', file)));
 
-test('words keep their place in the lesson when some are added, missing or repeated', () => {
-  const text = 'We stayed near the hotel and the city.';
-  const words = [
-    ['we', 'None'], ['um', 'Insertion'], ['stayed', 'Mispronunciation'], ['near', 'Omission'], ['the', 'None'],
-    ['hotel', 'None'], ['and', 'None'], ['the', 'None'], ['city', 'None'],
-  ].map(([Word, ErrorType]) => ({ Word, PronunciationAssessment: { AccuracyScore: 50, ErrorType } }));
-  const result = readAssessment({ RecognitionStatus: 'Success', NBest: [{ PronunciationAssessment: { AccuracyScore: 50 }, Words: words }] }, text);
-  assert.deepEqual(result.words.map((w) => w.index), [0, null, 1, 2, 3, 4, 5, 6, 7]);
-  assert.equal(result.words[3].accuracy, 0);
-  assert.equal(result.prosody, null);
+test('unclear and missing words are marked, and a mostly unrecognised text gets no score', () => {
+  const text = 'We stayed near the hotel';
+  const { accuracy, prosody, words } = readScores(answerFor(text, { 1: { prob: 0.29, score: 4 }, 2: { prob: 0, omitted: true } }));
+  assert.deepEqual([accuracy, prosody], [81, 70]);
+  assert.deepEqual(words.map((w) => w.error), ['None', 'Mispronunciation', 'Omission', 'None', 'None']);
+  assert.deepEqual(words[1], { index: 1, word: 'stayed', accuracy: 40, error: 'Mispronunciation', start: 1, duration: 0.46 });
+  assert.deepEqual([words[2].accuracy, words[2].start], [0, null]);
+  const low = { prob: 0.1 };
+  assert.throws(() => readScores(answerFor(text, { 0: low, 1: low, 2: low })), { code: 'no-speech' });
 });
 
-test('every lesson word is matched', () => {
+test('every lesson has a target with the same words', async () => {
+  const targets = JSON.parse(await readFile(new URL('../server/targets.json', import.meta.url), 'utf8'));
+  const plain = (word) => word.replace(/[.,]/g, '');
   for (const lesson of LESSONS) {
-    const { words } = readAssessment(answerFor(lesson.text), lesson.text);
-    assert.deepEqual(words.map((w) => w.index), wordsOf(lesson).map((_, i) => i));
+    assert.deepEqual(targets[lesson.text].words.map((w) => plain(w.text)), wordsOf(lesson).map(plain));
   }
+});
+
+test('every exercise word has its sound', async () => {
+  for (const { pairs, words } of Object.values(SOUND_GROUPS)) {
+    for (const word of [...pairs.flat(), ...words]) await access(new URL(`../public/audio/mashq/${word}.mp3`, import.meta.url));
+  }
+});
+
+test('advice follows the spelling of the unclear word', () => {
+  assert.equal(adviceFor('everything').length, 2);
+  assert.equal(adviceFor('who').length, 0);
+  assert.equal(exerciseFor([{ word: 'west', error: 'None' }, { word: 'the', error: 'Mispronunciation' }]), 'th');
+  assert.equal(exerciseFor([{ word: 'hotel', error: 'Omission' }]), null);
+});
+
+const speechModel = createSpeech();
+test('the real model hears no speech in silence', { skip: speechModel ? false : 'run npm run model first' }, async () => {
+  await assert.rejects(speechModel(Buffer.from(toWav(new Float32Array(16_000 * 8))), LESSONS[0].text), { code: 'no-speech' });
 });
 
 test('only the WAV format we send is accepted', () => {
@@ -114,26 +127,18 @@ test('an attempt is scored once and the result is kept', options, async () => {
   assert.equal(calls, 1);
 });
 
-test('scoring refuses other people, unknown exercises and too much use, and reports a busy or silent service', options, async () => {
+test('scoring refuses other people and too much use, and keeps nothing when it fails', options, async () => {
   const [one, two] = [await register(), await register()];
   const attemptId = await save(one, 1);
   assert.equal((await scoreWith(good, { ...two, attemptId })).status, 404);
   assert.equal((await scoreWith(good, { ...one, token: 'x', attemptId })).status, 401);
-  assert.equal((await scoreWith(good, { ...one, drill: 'toString' })).status, 400);
   assert.equal((await scoreWith(good, { ...one, attemptId }, speech(), 1)).body.code, 'limit');
   assert.equal((await scoreWith(null, { ...one, attemptId })).body.code, 'off');
-  assert.equal((await scoreWith(fake(() => new Response('', { status: 429 })), { ...one, attemptId })).body.code, 'busy');
-  assert.equal((await scoreWith(fake(() => Response.json({ RecognitionStatus: 'NoMatch' })), { ...one, attemptId })).body.code, 'no-speech');
-  assert.equal((await scoreWith(fake(() => new Response('key', { status: 401 })), { ...one, attemptId })).status, 500);
+  const silent = async () => { throw new RequestError(422, 'x', 'no-speech'); };
+  assert.equal((await scoreWith(silent, { ...one, attemptId })).body.code, 'no-speech');
+  assert.equal((await scoreWith(async () => { throw new Error('broken'); }, { ...one, attemptId })).status, 500);
   const { rows } = await db.query('select count(*)::int as n from assessments where attempt_id = $1', [attemptId]);
   assert.equal(rows[0].n, 0);
-});
-
-test('an exercise word returns the score of the sound it practises', options, async () => {
-  const who = await register();
-  const { status, body } = await scoreWith(good, { ...who, drill: 'think' });
-  assert.equal(status, 200);
-  assert.deepEqual(body, { accuracy: 95, soundScore: 42 });
 });
 
 test('a participant reads only their own results and audio', options, async () => {

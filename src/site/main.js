@@ -4,7 +4,7 @@ import { LESSONS, wordsOf } from '../data/course.js';
 import { createExercises } from './mashq.js';
 import { createResults } from './natijalar.js';
 import { issueCertificate, registerParticipant, saveAttempt, scoreSpeech } from './studyApi.js';
-import { exerciseFor, weakest } from './tovushlar.js';
+import { adviceFor, exerciseFor } from './tovushlar.js';
 import { speechFrom } from './wav.js';
 
 const $ = (i) => document.getElementById(i),
@@ -823,13 +823,13 @@ async function store(recording, rhythm) {
   };
   run();
 }
-// Pronunciation: the saved attempt is scored by the speech service. `said` is the result on screen.
+// Pronunciation: the saved attempt is scored on our server. `said` is the result on screen.
 let said = null,
   assessing = '';
 const NOT_SCORED = {
   off: 'Talaffuz bahosi hali ulanmagan, faqat ritm o‘lchandi.',
   limit: 'Baholash limiti tugadi, faqat ritm o‘lchandi.',
-  'no-speech': 'Yozuvda inglizcha nutq tanilmadi. Yana bir marta aniqroq ayting.',
+  'no-speech': 'Dars matnining ko‘p qismi tanilmadi, shuning uchun baho qo‘yilmadi. Yana bir marta aniqroq ayting.',
 };
 async function assess(attemptId, { blob, speechAt }) {
   const l = L,
@@ -841,7 +841,7 @@ async function assess(attemptId, { blob, speechAt }) {
     line.textContent = 'Talaffuz baholanmoqda';
     try {
       const { wav, buffer } = await speechFrom(ctx, blob, speechAt),
-        score = await scoreSpeech(participant, { attemptId }, wav);
+        score = await scoreSpeech(participant, attemptId, wav);
       if (!here()) return;
       line.remove();
       said = { ...score, buffer };
@@ -1155,7 +1155,7 @@ function detail() {
   };
   if (picked < 0) {
     if (said) {
-      add('Xato talaffuz', 'k t');
+      add('Noaniq aytilgan', 'k t');
       add('Tushib qolgan', 'k u');
     }
     add(said ? 'So‘zni bosing: avval ustoz, keyin siz.' : 'So‘zni bosib ustozni eshiting.', 'n');
@@ -1164,9 +1164,8 @@ function detail() {
   add(stress ? stress.split('-').join(' · ') : wordsOf(LESSONS[L])[picked].replace(/[.,]/g, ''), 'syl ' + fault(w));
   if (w?.error === 'Omission') add('Bu so‘z yozuvingizda eshitilmadi.', 'n');
   else if (w) {
-    const weak = weakest(w.phonemes);
     add(w.accuracy + '% aniq');
-    if (weak) add(`${weak.name}: ${weak.tip}`, 'n');
+    if (fault(w)) (adviceFor(w.word).length ? adviceFor(w.word) : ['Ustozni yana tinglab, sekin qaytaring.']).forEach((tip) => add(tip, 'n'));
   }
   if (stress) add('Urg‘u katta harfli bo‘g‘inga tushadi.', 'n');
 }

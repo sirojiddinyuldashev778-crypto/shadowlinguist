@@ -50,15 +50,6 @@ const students = async (db) => {
   return { students: rows };
 };
 
-const drillsOf = async (db, participantId) => {
-  const { rows } = await db.query(
-    `select word, count(*)::int as tries, max(coalesce(sound_score, accuracy))::int as best
-     from drill_attempts where participant_id = $1 group by word order by word`,
-    [participantId],
-  );
-  return rows;
-};
-
 const comment = async (db, body) => {
   const attemptId = uuid(body.attemptId, 'attemptId');
   if (typeof body.comment === 'string' && !body.comment.trim()) {
@@ -83,10 +74,7 @@ export const handleTeacherRequest = ({ db, password }, request) => answer(async 
   requireSession(request, password);
   switch (body.action) {
     case 'students': return students(db);
-    case 'student': {
-      const id = uuid(body.participantId, 'participantId');
-      return { attempts: await attemptsOf(db, id), drills: await drillsOf(db, id) };
-    }
+    case 'student': return { attempts: await attemptsOf(db, uuid(body.participantId, 'participantId')) };
     case 'recording': return recordingResponse(db, body.attemptId);
     case 'comment': return comment(db, body);
     default: throw new RequestError(400, 'Invalid action');

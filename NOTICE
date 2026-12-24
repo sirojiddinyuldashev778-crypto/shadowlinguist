@@ -1,0 +1,5 @@
+Pronunciation scoring uses Pronunciada (npm "pronunciada"), Apache License 2.0; its own NOTICE is in the package.
+The speech model downloaded by scripts/fetch-model.js is a modified copy of anyspeech/zipa-small-crctc-500k, CC BY 4.0:
+Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa
+(weights stored in 4, 8 or 16 bits, identical tables merged by the Pronunciada project).
+Exercise words in public/audio/mashq were made with Kokoro TTS, Apache License 2.0.
