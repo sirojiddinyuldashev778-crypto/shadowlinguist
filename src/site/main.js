@@ -292,7 +292,7 @@ function scenes() {
         { k: Math.min(W * 0.42, H * (H < 820 ? 0.29 : 0.4)), y: H < 820 ? 0.71 : 0.68, x: 0.5, t: 0 },
       ]
     : [
-        { k: W / 1.62, y: sky ? 0.67 : 0.6, x: 0.5, t: 0 },
+        { k: W / 1.62, y: 0.67, x: 0.5, t: 0 },
         { k: W * 0.8, y: 0.38, x: 0.5, t: 0 },
         { k: m * 0.9, y: 0.3, x: 0.5, t: 0 },
         { k: W * 0.4, y: 0.27, x: 0.5, t: 1 },
@@ -417,8 +417,8 @@ function draw(t, dt) {
       const wide = W >= 900;
       gl.uniform4f(
         u.uMoon,
-        W * (wide ? (sky ? 0.4 : 0.46) : 0.84),
-        H * 0.17 + (sky && !wide ? 50 : 0),
+        W * (wide ? 0.4 : 0.84),
+        H * 0.17 + (wide ? 0 : 50),
         wide ? H * 0.045 : W * 0.062,
         mixT.sky[2] * Math.max(0, st.nat * 2 - 1),
       );
@@ -450,7 +450,7 @@ function draw(t, dt) {
   const n = W < 700 ? Math.min(N, 52000) : W * dpr < 1700 ? Math.min(N, 95000) : N;
   gl.uniform1f(P.u.uMir, 2);
   gl.drawArrays(gl.POINTS, 0, (W < 700 ? 500 : 1500) * (theme === 'kok' ? 2 : 1));
-  sky?.draw({ W, H, dpr, t, dt, calm, shown: st.form * Math.max(0, st.nat * 2 - 1), lit: results.filter(Boolean).length });
+  sky.draw({ W, H, dpr, t, dt, calm, shown: st.form * Math.max(0, st.nat * 2 - 1), lit: results.filter(Boolean).length });
   gl.useProgram(P.p);
   gl.bindVertexArray(VA);
   gl.uniform1f(P.u.uMir, 0);

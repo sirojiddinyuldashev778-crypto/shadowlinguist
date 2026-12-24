@@ -1,6 +1,4 @@
-/* The sky of Ulugh Beg, a proposal: each finished lesson lights one constellation over the madrasa.
-   Off by default. It shows only at /?osmon (lessons really finished) or /?osmon=3 (a preview of three).
-   To drop the idea, delete this file, its import and the `sky` lines in main.js, and `.osmon` in site.css. */
+/* The sky of Ulugh Beg: each finished lesson lights one constellation over the madrasa on the opening screen. */
 
 // Real stars, J2000: right ascension in hours, declination in degrees. `lines` join them by number.
 const CONSTELLATIONS = [
@@ -60,9 +58,6 @@ function flat({ stars }) {
 }
 
 export function createSky(gl, program) {
-  const asked = new URLSearchParams(location.search).get('osmon');
-  if (asked === null) return null;
-  document.body.classList.add('osmon');
   const data = [];
   CONSTELLATIONS.forEach((c, n) => {
     const at = flat(c),
@@ -90,13 +85,12 @@ export function createSky(gl, program) {
   return {
     draw(o) {
       if (o.shown < 0.01) return;
-      const wide = o.W >= 900,
-        n = asked === '' ? o.lit : Number(asked);
+      const wide = o.W >= 900;
       lit.forEach((v, i) => {
         // One after another, each drawn from its first star to its last
         const next = i === 0 || lit[i - 1] > 0.6;
-        if (o.calm) lit[i] = i < n ? 1 : 0;
-        else if (i < n && next && o.shown > 0.9) lit[i] = Math.min(1, v + o.dt / 1.4);
+        if (o.calm) lit[i] = i < o.lit ? 1 : 0;
+        else if (i < o.lit && next && o.shown > 0.9) lit[i] = Math.min(1, v + o.dt / 1.4);
         const a = (i - 2) / 2;
         place.set(
           wide

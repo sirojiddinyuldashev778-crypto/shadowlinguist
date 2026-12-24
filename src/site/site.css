@@ -1498,7 +1498,7 @@ header .dars {
       0 0 3px var(--bg),
       0 0 14px var(--bg);
   }
-  .osmon #site .hero {
+  #site .hero {
     padding-top: 136px;
   }
 }
