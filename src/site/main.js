@@ -3,7 +3,6 @@ import qrcode from 'qrcode-generator';
 import { LESSONS, wordsOf } from '../data/course.js';
 import { day, languageSwitch, onLanguage, say, t } from '../i18n/index.js';
 import { createExercises } from './mashq.js';
-import { createMusic } from './musiqa.js';
 import { createResults } from './natijalar.js';
 import { issueCertificate, loadAttempts, registerParticipant, saveAttempt, scoreSpeech, sendCode, signIn } from './studyApi.js';
 import { createSky } from './osmon.js';
@@ -492,7 +491,6 @@ const session = (type) => {
   } catch { /* not supported */ }
 };
 async function audio(type = 'playback') {
-  music.stop();
   session(type);
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -951,7 +949,6 @@ function go(s) {
   say($('dars'), 'n-lesson', { n: L + 1 });
   picked = s === 'natija' ? picked : -1;
   setMarks();
-  music.sync();
   if (s === 'sayt') {
     st.tile = 0;
     paint();
@@ -1224,11 +1221,6 @@ const exercises = createExercises($('mashqlar'), { ...lent, lesson: () => ({ ind
       lesson(true);
     },
   });
-// Only where nothing is listened to or recorded
-const music = createMusic($('musiqa'), {
-  file: '/audio/dutor.mp3',
-  allowed: () => ['sayt', ...ENTRY].includes(st.step),
-});
 let back = 'sayt';
 const openPage = (s) => {
   if (!PAGES.includes(st.step)) back = ENTRY.includes(st.step) ? 'sayt' : st.step;
@@ -1526,7 +1518,6 @@ if (participant) {
 }
 languageSwitch($('til'));
 onLanguage(() => {
-  music.sync();
   if (st.step === 'natija') detail();
   if (st.step === 'mashq') exercises.redraw();
   if (st.step === 'natijalar') myResults.redraw();
