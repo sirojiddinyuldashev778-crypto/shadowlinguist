@@ -1,7 +1,7 @@
 import './site.css';
 import qrcode from 'qrcode-generator';
 import { LESSONS, wordsOf } from '../data/course.js';
-import { chosen, day, languageButtons, languageSwitch, onLanguage, say, t } from '../i18n/index.js';
+import { day, languageSwitch, onLanguage, say, t } from '../i18n/index.js';
 import { createExercises } from './mashq.js';
 import { createResults } from './natijalar.js';
 import { issueCertificate, loadAttempts, registerParticipant, saveAttempt, scoreSpeech, sendCode, signIn } from './studyApi.js';
@@ -275,7 +275,6 @@ const ENTRY = ['royxat', 'kirish', 'kod'];
 function view() {
   const wide = W >= 900,
     s = st.step; // returns size, horizon, x, tile
-  if (s === 'til') return wide ? [Math.min(W * 0.3, H * 0.4), 1 - 2 * 0.63, 0, 0] : [W / 1.9, 1 - 2 * 0.5, 0, 0];
   if (s === 'sayt') {
     const S = scenes(),
       i = Math.min(S.length - 1, st.scene | 0),
@@ -347,7 +346,7 @@ function draw(t, dt) {
       : st.tile + Math.sign(tt - st.tile) * Math.min(Math.abs(tt - st.tile), dt / 2.4);
   st.ghost = ease(
     st.ghost,
-    { til: 0.6, sayt: 0.6, royxat: 0.45, kirish: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
+    { sayt: 0.6, royxat: 0.45, kirish: 0.45, kod: 0.3, tinglash: 0.34, yozish: 0.26, natija: 0.2, koshin: 0.3, sertifikat: 0.12 }[
       st.step
     ] ?? 0.2,
     2,
@@ -377,7 +376,7 @@ function draw(t, dt) {
     f('uX', st.x);
     f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' || PAGES.includes(st.step) ? 0.28 : 1, 3, dt)));
     f('uFa', st.fa);
-    f('uStars', ['til', 'sayt'].includes(st.step) ? 1 : 0.6);
+    f('uStars', st.step === 'sayt' ? 1 : 0.6);
     const v = (n, a) => u[n] && gl.uniform3f(u[n], ...a);
     v('uTop', mixT.top);
     v('uGlow', mixT.glow);
@@ -621,7 +620,7 @@ fetch('/scene/ovoz.bin')
     paint();
   });
 function paint() {
-  if (!show0 || !['til', 'sayt', ...ENTRY].includes(st.step)) return;
+  if (!show0 || !['sayt', ...ENTRY].includes(st.step)) return;
   const n = COLS * BANDS;
   for (let i = 0; i < n; i++) {
     spec[i * 2] = show0[i];
@@ -652,7 +651,7 @@ function opening(dt) {
 function tick(dt) {
   let lv = 0;
   const now = ctx ? ctx.currentTime : 0;
-  if (st.step === 'til' || st.step === 'sayt') lv = opening(dt) || 0;
+  if (st.step === 'sayt') lv = opening(dt) || 0;
   else if (ENTRY.includes(st.step)) {
     st.fa = 1;
     const c = st.step === 'kod',
@@ -890,13 +889,12 @@ function go(s) {
   document.body.classList.toggle('dars', s !== 'sayt');
   exercises.stop();
   myResults.stop();
-  document.body.classList.toggle('tanlash', s === 'til');
   $('dars').hidden = [...ENTRY, 'sertifikat', ...PAGES].includes(s);
-  $('menda').hidden = !participant || [...ENTRY, 'til', 'yozish', 'natijalar'].includes(s);
+  $('menda').hidden = !participant || [...ENTRY, 'yozish', 'natijalar'].includes(s);
   say($('dars'), 'n-lesson', { n: L + 1 });
   picked = s === 'natija' ? picked : -1;
   setMarks();
-  if (s === 'sayt' || s === 'til') {
+  if (s === 'sayt') {
     st.tile = 0;
     paint();
   }
@@ -1462,14 +1460,13 @@ if (participant) {
   L = nextLesson();
 }
 languageSwitch($('til'));
-languageButtons($('bayroqlar'), () => go('sayt'));
 onLanguage(() => {
   if (st.step === 'natija') detail();
   if (st.step === 'mashq') exercises.redraw();
   if (st.step === 'natijalar') myResults.redraw();
 });
 icon();
-go(chosen ? 'sayt' : 'til');
+go('sayt');
 onscroll_();
 if (!gl) {
   say($('ltip'), 'no-3d');

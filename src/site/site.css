@@ -1323,60 +1323,6 @@ header .dars {
     margin-left: 0.5em;
   }
 }
-/* Choosing the language, before anything else */
-body.tanlash header {
-  display: none;
-}
-.tanlov {
-  position: absolute;
-  inset: 0;
-  overflow-y: auto;
-  padding: 56px 24px 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 40px;
-  text-align: center;
-}
-.tanlov h1 span {
-  display: block;
-}
-.tanlov h1 span + span {
-  font-size: 0.55em;
-  margin-top: 0.5em;
-  letter-spacing: 0;
-  color: var(--soft);
-}
-.bayroqlar {
-  display: grid;
-  gap: 12px;
-  width: 100%;
-  max-width: 340px;
-}
-.bayroqlar button {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-height: 72px;
-  padding: 0 20px;
-  border-radius: 18px;
-  font-size: 19px;
-  background: color-mix(in srgb, var(--bg) 62%, rgba(255, 255, 255, 0.16));
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.24);
-  transition:
-    box-shadow 0.25s,
-    transform 0.25s;
-}
-.bayroqlar button:hover {
-  box-shadow: inset 0 0 0 1.5px var(--siz);
-  transform: translateY(-2px);
-}
-.bayroqlar .flag {
-  width: 54px;
-  height: 36px;
-  border-radius: 5px;
-}
 #play {
   display: flex;
   align-items: center;
@@ -1521,14 +1467,6 @@ body.tanlash header {
   header {
     padding: 10px 16px 10px 24px;
   }
-  header .til {
-    margin-left: -8px;
-  }
-}
-@media (max-width: 480px) {
-  body.dars header .til-now span {
-    display: none;
-  }
 }
 @media (min-width: 700px) {
   .yol ol {
@@ -1537,20 +1475,6 @@ body.tanlash header {
   .yol li {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .bayroqlar {
-    grid-template-columns: repeat(3, 1fr);
-    max-width: 720px;
-  }
-  .bayroqlar button {
-    flex-direction: column;
-    justify-content: center;
-    min-height: 148px;
-    gap: 14px;
-  }
-  .bayroqlar .flag {
-    width: 84px;
-    height: 56px;
   }
 }
 #menda {

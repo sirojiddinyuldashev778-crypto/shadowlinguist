@@ -4,8 +4,7 @@ export const LANGS = ['uz', 'ru', 'en'];
 
 export const TEXTS = {
   // Shared
-  'lang.choose': ['Tilni tanlang', 'Выберите язык', 'Choose your language'],
-  'lang.now': ['Til: {name}', 'Язык: {name}', 'Language: {name}'],
+  lang: ['Til', 'Язык', 'Language'],
   back: ['Orqaga', 'Назад', 'Back'],
   listen: ['Eshitish', 'Слушать', 'Listen'],
   stop: ['To‘xtatish', 'Остановить', 'Stop'],
