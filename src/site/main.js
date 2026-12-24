@@ -595,7 +595,15 @@ const keep = (k, v) => {
     return null;
   }
 };
-async function audio() {
+// iPhone mutes Web Audio with the silent switch unless the page says it plays media (iOS 17+).
+// The microphone needs the other type: with 'playback' the capture is refused.
+const session = (type) => {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = type;
+  } catch { /* not supported */ }
+};
+async function audio(type = 'playback') {
+  session(type);
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     an = ctx.createAnalyser();
@@ -603,12 +611,18 @@ async function audio() {
     an.smoothingTimeConstant = 0.35;
     raw = [new Uint8Array(512), new Float32Array(1024)];
   }
-  if (ctx.state !== 'running') ctx.resume();
+  // Called at once, inside the tap; iOS can also leave the context 'interrupted' after a call or a recording
+  const awake = ctx.state === 'running' ? null : ctx.resume().catch(() => {});
   const l = L;
   if (!bufs[l]) bufs[l] = await ctx.decodeAudioData(await (await fetch(`/audio/lesson-m-${l + 1}.mp3`)).arrayBuffer());
   buf = bufs[l];
+  if (awake) await Promise.race([awake, new Promise((r) => setTimeout(r, 1200))]);
+  return ctx.state === 'running';
 }
 const bufs = [];
+// iPhones record more quietly, so speech is found against the room's own noise level
+let micNode = null,
+  floor = 0.006;
 // The learner's recording, kept only when the lesson step is finished
 let recorder = null,
   recStart = 0;
@@ -643,7 +657,7 @@ function hear(c, s) {
   let e = 0;
   for (const v of raw[1]) e += v * v;
   e = Math.sqrt(e / 1024);
-  loud = Math.max(loud * 0.9995, e, 0.02);
+  loud = Math.max(loud * 0.9995, e, 0.006);
   const lv = Math.min(1, (e / loud) * 1.25),
     to = Math.min(COLS - 1, Math.floor(s * COLS)),
     hz = ctx.sampleRate / 1024;
@@ -688,9 +702,13 @@ async function listen() {
     off();
     return;
   }
-  await audio();
+  const ok = await audio().catch(() => false);
   off();
   wipe(0);
+  $('ltip').textContent = ok
+    ? 'Matn yashirin. Xohlagancha eshiting.'
+    : 'Ovoz hali yoqilmadi. Tinglash tugmasini bosing.';
+  if (!ok || st.step !== 'tinglash') return;
   an.disconnect();
   src = ctx.createBufferSource();
   src.buffer = buf;
@@ -716,7 +734,7 @@ async function record() {
   $('rtip').className = '';
   $('clk').textContent = '0:00';
   $('rst').className = '';
-  await audio();
+  await audio('play-and-record');
   off();
   wipe(1);
   st.q = 0;
@@ -725,15 +743,20 @@ async function record() {
   heard = 0;
   quiet = 0;
   demo = false;
-  loud = 0.02;
+  loud = 0.006;
+  floor = 0.006;
   try {
     mic = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
     });
-    ctx.createMediaStreamSource(mic).connect(an);
+    micNode = ctx.createMediaStreamSource(mic); // kept, or the browser may drop it
+    micNode.connect(an);
+    if (ctx.state !== 'running') await ctx.resume();
     startRecorder();
     $('rst').textContent = 'Gapirishingizni kutyapman';
   } catch {
+    if (mic) mic.getTracks().forEach((t) => t.stop());
+    mic = null;
     demo = true;
     src = ctx.createBufferSource();
     src.buffer = buf;
@@ -819,12 +842,15 @@ function tick(dt) {
       let e = 0;
       for (const v of raw[1]) e += v * v;
       e = Math.sqrt(e / 1024);
-      if (e > 0.018 || (demo && now - t0 > 0.3)) {
+      const speech = e > 0.018 || e > Math.max(0.006, floor * 4);
+      floor = Math.max(0.002, e < floor ? e : floor + (e - floor) * 0.02);
+      if (demo ? now - t0 > 0.3 : speech) {
         heard = 1;
         t0 = now;
         col = 0;
         if (!demo) $('rst').textContent = 'Yozilmoqda';
       } else {
+        if (!demo && now - t0 > 7) $('rst').textContent = 'Ovozingiz eshitilmayapti. Mikrofonga yaqinroq gapiring.';
         lv = 0.25 + 0.2 * Math.sin(now * 3);
         st.q = 0.002;
       }
