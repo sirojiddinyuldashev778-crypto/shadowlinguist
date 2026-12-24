@@ -39,11 +39,11 @@ export const TEXTS = {
   continue: ['Davom ettirish', 'Продолжить', 'Continue'],
   'not-me': ['Men {name} emasman', 'Я не {name}', 'I am not {name}'],
   'hero.about': ['Usul haqida', 'О методе', 'About the method'],
-  'usul.h': ['Ustoz aytadi, shogird ortidan qaytaradi', 'Учитель говорит, ученик повторяет', 'The teacher speaks, the student repeats'],
+  'usul.h': ['Avval eshitasiz, keyin takrorlaysiz', 'Сначала слушаете, затем повторяете', 'First you listen, then you repeat'],
   'usul.p': [
-    'Darsimiz tartibi shunday: avval nutqni matnsiz, xohlagancha eshitasiz. Keyin eslab qolganingizni ustoz ohangida qaytarasiz. Maqom san’ati ham asosan ustozdan shogirdga og‘zaki o‘tib kelgan.',
-    'Сначала вы слушаете речь без текста сколько угодно раз. Затем повторяете то, что запомнили, с интонацией учителя. Искусство макома тоже передавалось в основном устно.',
-    'A lesson works like this: first you listen without the text, as many times as you like. Then you repeat what you remember in the teacher’s intonation. The art of maqom, too, was mostly passed on orally from teacher to student.',
+    'Avval nutqni matnsiz, xohlagancha eshitasiz. Keyin eshitganingizni ustoz ohangida takrorlaysiz. Yozuvingiz talaffuz va ritm bo‘yicha baholanadi, matn ochiladi va siz o‘z ovozingizni ustoznikiga solishtirasiz.',
+    'Сначала вы слушаете речь без текста сколько угодно раз. Затем повторяете услышанное с интонацией учителя. Запись оценивается по произношению и ритму, текст открывается, и вы сравниваете свой голос с голосом учителя.',
+    'First you listen without the text, as many times as you like. Then you repeat what you heard in the teacher’s intonation. Your recording is scored for pronunciation and rhythm, the text is revealed, and you compare your voice with the teacher’s.',
   ],
   'usul.diff': ['Shadowing bilan farqi', 'Отличие от шэдоуинга', 'How it differs from shadowing'],
   'usul.d1': [

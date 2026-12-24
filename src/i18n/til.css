@@ -80,3 +80,13 @@
     white-space: nowrap;
   }
 }
+/* The narrowest phones: room for the logo and "My results" beside the flags */
+@media (max-width: 389px) {
+  .til button {
+    padding: 0 2px;
+  }
+  .til .flag {
+    width: 28px;
+    height: 22px;
+  }
+}
