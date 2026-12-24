@@ -122,6 +122,16 @@ const withdraw = async (db, id) => {
   return { approved: false };
 };
 
+/** Removes a student for good, with everything that belongs to them. Only the seconds of scoring used this month stay, without a name. */
+const remove = async (db, id) => {
+  const { rows } = await db.query(
+    `with gone as (delete from participants where id = $1 returning email),
+          codes as (delete from email_codes where email in (select email from gone))
+     select 1 from gone`, [id]);
+  if (!rows[0]) throw new RequestError(404, 'Unknown student');
+  return { deleted: true };
+};
+
 /** The teacher's panel. Everything but signing in and out needs the session cookie. */
 export const handleTeacherRequest = ({ db, password }, request) => answer(async () => {
   if (!password || password.length < MIN_PASSWORD) throw new RequestError(503, 'The panel is not set up', 'off');
@@ -136,6 +146,7 @@ export const handleTeacherRequest = ({ db, password }, request) => answer(async 
     case 'grade': return grade(db, body);
     case 'approve': return approve(db, uuid(body.participantId, 'participantId'));
     case 'withdraw': return withdraw(db, uuid(body.participantId, 'participantId'));
+    case 'delete': return remove(db, uuid(body.participantId, 'participantId'));
     default: throw new RequestError(400, 'Invalid action');
   }
 });

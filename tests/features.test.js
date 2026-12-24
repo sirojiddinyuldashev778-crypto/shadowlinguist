@@ -182,7 +182,7 @@ test('the teacher panel is closed without a session', options, async () => {
   const ask = async (body, headers, secret = password) => read(await handleTeacherRequest({ db, password: secret }, json(body, headers)));
   assert.equal((await ask({ action: 'sign-in', password: 'short' }, {}, 'short')).body.code, 'off');
   assert.equal((await ask({ action: 'sign-in', password: '' }, {}, '')).status, 503);
-  for (const action of ['students', 'student', 'recording', 'grade', 'approve', 'withdraw']) {
+  for (const action of ['students', 'student', 'recording', 'grade', 'approve', 'withdraw', 'delete']) {
     assert.equal((await ask({ action, attemptId, participantId: who.participantId, ...stars(5) })).status, 401);
   }
   const { status, headers } = await ask({ action: 'sign-in', password });
@@ -273,6 +273,33 @@ test('the teacher approves a certificate only with all lessons graded and 70% or
   await ask({ action: 'withdraw', participantId: who.participantId });
   const plain = (await profile(who)).certificate;
   assert.deepEqual([plain.code, plain.approvedAt, plain.teacherScore], [certificate.code, null, null]);
+});
+
+test('deleting a student removes everything of theirs and nothing of others', options, async () => {
+  const [who, other] = [await register(), await register()];
+  const ask = await teacher();
+  const ids = [];
+  for (const lesson of [1, 2, 3, 4, 5]) ids.push(await save(who, lesson));
+  const kept = await save(other, 1);
+  await scoreWith(good, { ...who, attemptId: ids[0] });
+  for (const attemptId of [...ids, kept]) await ask({ action: 'grade', attemptId, ...stars(5), comment: 'Yaxshi' });
+  await ask({ action: 'approve', participantId: who.participantId });
+  const { code } = (await profile(who)).certificate;
+  const { email } = (await db.query('select email from participants where id = $1', [who.participantId])).rows[0];
+
+  assert.deepEqual((await ask({ action: 'delete', participantId: who.participantId })).body, { deleted: true });
+  for (const table of ['attempts', 'certificates', 'participant_devices']) {
+    assert.equal((await db.query(`select 1 from ${table} where participant_id = $1`, [who.participantId])).rowCount, 0, table);
+  }
+  for (const table of ['recordings', 'assessments', 'comments', 'grades']) {
+    assert.equal((await db.query(`select 1 from ${table} where attempt_id = any($1)`, [ids])).rowCount, 0, table);
+  }
+  assert.equal((await db.query('select 1 from email_codes where email = $1', [email])).rowCount, 0);
+  assert.equal((await read(await handleCertificateRequest({ db }, new Request(`http://localhost/api?code=${code}`)))).status, 404);
+  const gone = await read(await handleProgressRequest({ db }, json(who)));
+  assert.deepEqual([gone.status, gone.body.code], [401, 'gone']);
+  assert.equal((await ask({ action: 'delete', participantId: who.participantId })).status, 404);
+  assert.deepEqual((await profile(other)).attempts.map((a) => [a.id, a.comment]), [[kept, 'Yaxshi']]);
 });
 
 test('password guessing is slowed down per address', options, async () => {

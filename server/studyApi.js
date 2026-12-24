@@ -60,7 +60,7 @@ export const authenticate = async (db, details) => {
      union all select 1 from participant_devices where participant_id = $1 and token_hash = $2`,
     [id, sha256(text(details.token, 'token', 200))],
   );
-  if (!rows[0]) throw new RequestError(401, 'Unknown participant');
+  if (!rows[0]) throw new RequestError(401, 'Unknown participant', 'gone');
   return id;
 };
 

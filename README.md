@@ -46,6 +46,7 @@ exercise words stay English. The Uzbek texts are also in the HTML files, so that
   fluency. The percentage is calculated from the stars. The rules are in `src/data/grading.js`.
 - With all 5 lessons graded and an average of 70% or more, the teacher can approve the certificate. It turns gold, and
   the QR code shows the approval.
+- The teacher can delete a student with everything that belongs to them. It cannot be undone.
 - The panel shows the system's scores of a recording only after the teacher has graded it. Every grading is a new row in
   `grades`; to compare the teacher with the system, use the first row of each attempt.
 

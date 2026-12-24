@@ -820,14 +820,14 @@ const round = (a) => Array.from(a, (v) => Math.round(v * 1e4) / 1e4);
 let participant = null,
   unsaved = 0;
 // A line under the result; a failed step gets a button that repeats it
-const status = (line, key, again) => {
+const status = (line, key, again, name = 'retry') => {
   const words = document.createElement('span');
   say(words, key);
   line.replaceChildren(words);
   if (!again) return;
   const b = document.createElement('button');
   b.type = 'button';
-  say(b, 'retry');
+  say(b, name);
   b.onclick = again;
   line.append(b);
 };
@@ -872,8 +872,9 @@ async function store(recording, rhythm) {
       await attempt();
       status(line, 'save.ok');
       assess(attemptId, got);
-    } catch {
-      status(line, 'save.failed', run);
+    } catch (e) {
+      if (e.code === 'gone') status(line, 'save.gone', forget, 'save.register');
+      else status(line, 'save.failed', run);
     } finally {
       unsaved--;
     }
@@ -1512,6 +1513,8 @@ if (participant) {
   reg.ok = true;
   $('ism').value = participant.fullName;
   L = nextLesson();
+  // The teacher may have deleted this student since
+  loadAttempts(participant).catch((e) => e.code === 'gone' && st.step === 'sayt' && forget());
 }
 languageSwitch($('til'));
 onLanguage(() => {

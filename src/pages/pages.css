@@ -107,6 +107,44 @@ button.quiet {
   color: inherit;
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
+button.danger {
+  background: var(--t);
+  color: #2b0f08;
+}
+button.small {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  background: none;
+  color: var(--t);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  background: #241a17;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+dialog h2 {
+  margin: 0;
+}
+dialog .bar {
+  margin-top: 20px;
+}
+/* The delete button stays in view when the table is scrolled sideways on a phone */
+td:last-child {
+  position: sticky;
+  right: 0;
+  padding: 8px 0 8px 12px;
+  text-align: right;
+  background: var(--bg);
+}
 button:disabled {
   opacity: 0.4;
 }

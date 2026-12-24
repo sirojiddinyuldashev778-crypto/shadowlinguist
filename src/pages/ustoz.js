@@ -61,7 +61,41 @@ function signIn() {
 const ORDER = ['ready', 'waiting', 'below', 'learning', 'approved'];
 const badge = (status) => el('span', { className: `holat ${status}`, textContent: t(`s.${status}`) });
 
-const drawList = (students) => {
+/** Asks once more before a student is deleted, and shows who it is: test registrations often share a name. */
+const askToDelete = (student) => {
+  const yes = el('button', { className: 'danger', textContent: t('p.delete-yes') });
+  const no = el('button', { className: 'quiet', textContent: t('p.delete-no'), autofocus: true });
+  const problem = live(el('p', { className: 'bad' }));
+  const title = el('h2', { id: 'ochir', textContent: t('p.delete-h') });
+  const box = el('dialog', {}, title,
+    el('p', {}, el('strong', { textContent: student.fullName }), el('br'),
+      [student.email, student.academicGroup, day(student.createdAt)].filter(Boolean).join(', ')),
+    el('p', { textContent: t('p.delete-has', { a: student.lessons, b: student.attempts }) }),
+    el('p', { textContent: t('p.delete-p') }), problem,
+    el('div', { className: 'bar start' }, no, yes));
+  box.setAttribute('aria-labelledby', 'ochir');
+  no.onclick = () => box.close();
+  box.onclose = () => box.remove();
+  yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      await call({ action: 'delete', participantId: student.id });
+      box.close();
+      await list(student.fullName);
+    } catch (error) {
+      if (error.code === 'signed-out') {
+        box.close();
+        return failed(error);
+      }
+      problem.textContent = t('p.delete-failed');
+      yes.disabled = false;
+    }
+  };
+  document.body.append(box);
+  box.showModal();
+};
+
+const drawList = (students, deleted) => {
   redraw = () => drawList(students);
   const exit = el('button', { className: 'quiet', textContent: t('p.exit') });
   exit.onclick = () => call({ action: 'sign-out' }).then(signIn, failed);
@@ -71,21 +105,25 @@ const drawList = (students) => {
   const rows = sorted.map((s) => {
     const name = el('button', { className: 'name', textContent: s.fullName });
     name.onclick = () => open(s);
+    const remove = el('button', { className: 'small', textContent: t('p.delete') });
+    remove.setAttribute('aria-label', t('p.delete-name', { name: s.fullName }));
+    remove.onclick = () => askToDelete(s);
     const cells = [s.academicGroup, `${s.lessons}/${LESSONS.length}`, `${s.graded}/${LESSONS.length}`,
-      s.average === null ? '' : `${s.average}%`, badge(s.status), day(s.lastAt)];
-    return el('tr', {}, el('td', {}, name, el('small', { textContent: s.languageLevel })), ...cells.map((c) => el('td', {}, c)));
+      s.average === null ? '' : `${s.average}%`, badge(s.status), day(s.lastAt), remove];
+    return el('tr', {}, el('td', {}, name, el('small', { textContent: s.email ?? '' }), el('small', { textContent: s.languageLevel })), ...cells.map((c) => el('td', {}, c)));
   });
   main.replaceChildren(
     el('div', { className: 'bar' }, el('h1', { textContent: t('p.students') }), exit),
+    ...(deleted ? [live(el('p', { className: 'ok', textContent: t('p.deleted', { name: deleted }) }))] : []),
     students.length
       ? el('div', { className: 'scroll' }, el('table', {},
-        el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col', textContent: t(`p.${h}`) })))), el('tbody', {}, ...rows)))
+        el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col', textContent: t(`p.${h}`) })), el('th'))), el('tbody', {}, ...rows)))
       : el('p', { textContent: t('p.none') }),
   );
 };
-async function list() {
+async function list(deleted) {
   try {
-    drawList((await (await call({ action: 'students' })).json()).students);
+    drawList((await (await call({ action: 'students' })).json()).students, deleted);
   } catch (error) {
     failed(error);
   }
@@ -233,7 +271,7 @@ const drawStudent = (student, data, chosen, note = false) => {
   const lesson = standing.lessons[chosen];
   const refresh = async (saved) => drawStudent(student, await load(student), chosen, saved);
   const back = el('button', { className: 'quiet', textContent: `← ${t('p.all')}` });
-  back.onclick = list;
+  back.onclick = () => list();
 
   const tabs = standing.lessons.map(({ attempts, graded, waiting }, i) => {
     const state = !attempts.length ? t('p.lesson-none')
