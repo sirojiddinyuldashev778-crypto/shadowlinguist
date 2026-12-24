@@ -5,6 +5,7 @@ import { day, languageSwitch, onLanguage, say, t } from '../i18n/index.js';
 import { createExercises } from './mashq.js';
 import { createResults } from './natijalar.js';
 import { issueCertificate, loadAttempts, registerParticipant, saveAttempt, scoreSpeech, sendCode, signIn } from './studyApi.js';
+import { createSky } from './osmon.js';
 import { adviceFor, exerciseFor } from './tovushlar.js';
 import { speechFrom } from './wav.js';
 
@@ -19,7 +20,7 @@ const COLS = 256,
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aB; layout(location=2) in vec2 aT; layout(location=3) in vec2 aG;
-uniform vec2 uRes,uYaw; uniform float uK,uHor,uX,uDpr,uTime,uForm,uTile,uP,uQ,uLv,uMir,uGhost,uCalm,uFa,uStars,uDim; uniform vec3 uPt,uGh; uniform vec4 uW[4]; uniform sampler2D uS;
+uniform vec2 uRes,uYaw; uniform float uK,uHor,uX,uDpr,uTime,uForm,uTile,uP,uQ,uLv,uMir,uGhost,uCalm,uFa,uStars,uDim,uNat; uniform vec3 uPt,uGh,uBrick,uGlaze,uLamp,uFrom; uniform vec4 uW[4]; uniform sampler2D uS;
 out vec3 vC; out float vA;
 vec3 h3(float n){return fract(sin(vec3(n*.1031,n*.1130,n*.0973)+vec3(1.1,2.3,4.7))*vec3(43758.54,22578.15,19642.35));}
 void main(){
@@ -27,7 +28,7 @@ void main(){
   vec3 p=vec3(aP.x*2.-1.,aP.y,(aP.z-.5)*.6); float t=uTime;
   if(uMir>1.5){ // quiet sky
     float R=sqrt(r.x)*1.35,A=r.y*6.2832+t*.012; vec2 q=vec2(cos(A)*R,sin(A)*R*uRes.x/uRes.y); q.y=q.y*.9+.1; gl_Position=vec4(q,0.,1.); if(q.y<uHor+.01)gl_Position=vec4(3.);
-    float tw=.6+.4*sin(t*(.4+r.z)+r2.x*40.); vA=(.12+.75*pow(r2.y,9.))*tw*uStars; vC=vec3(.75,.85,1.); gl_PointSize=uDpr*(1.+1.5*pow(r2.y,9.)); return; }
+    float tw=.6+.4*sin(t*(.4+r.z)+r2.x*40.); vA=(.12+.75*pow(r2.y,9.))*tw*uStars; vC=mix(vec3(.75,.85,1.),vec3(1.,.86,.66),step(.8,r2.z)); gl_PointSize=uDpr*(1.+1.5*pow(r2.y,9.)); return; }
   float s=clamp(p.x/1.62+.5,0.,1.),f=clamp(p.y/.86,0.,1.),mir=uMir;
   float head=mix(uP,uQ,mir);
   vec2 e2=texture(uS,vec2(s,pow(f,.8)*.96+.02)).rg; float e=mix(e2.r,e2.g,mir);
@@ -53,11 +54,14 @@ void main(){
   float per=3.4/(3.4-p.z);
   vec2 px=p.xy*per*uK*2./uRes; gl_Position=vec4(px.x+uX,px.y+uHor,0.,1.);
   vec3 U=mix(vec3(.50,.97,.95),vec3(.06,.52,1.),aB.y*.9),S=mix(vec3(1.,.80,.50),vec3(1.,.50,.20),aB.y*.8),G=uGh;
+  // the hour of the day: brick and glazed tile take the colour of its light
+  U=mix(U,mix(uBrick,uGlaze,smoothstep(.2,.7,aB.y)),uNat*.85); S=mix(S,uLamp,uNat*.35);
+  vec2 ar=vec2(aP.x*2.-1.,aP.y-.2); vec3 hour=uLamp*uNat*(uFrom.x*(.75*exp(-aP.y*5.)+.9*exp(-dot(ar*ar,vec2(11.,16.))))+uFrom.y*smoothstep(.75,0.,aP.x)+uFrom.z*smoothstep(.25,.9,aP.y));
   float base=.12+aB.x; float amb=mix(uGhost,uGhost*.16,mir);
   float fade=mir>.5?mix(1.,.35,f):1.;
   float gain=clamp(uK/330.,1.,1.9); float on=lit*(.44+1.1*e+.5*exp(-abs(d)*14.)*uLv)+front*(.25+1.1*e)+ahead*.12;
   float aw=0.; for(int i=0;i<4;i++){float in_=smoothstep(uW[i].x-.008,uW[i].x+.004,s)*(1.-smoothstep(uW[i].y-.004,uW[i].y+.008,s))*step(.5,uW[i].z); vec3 ec=uW[i].z>1.5?vec3(.62,.46,1.):vec3(1.,.26,.16); S=mix(S,ec,in_*mir); on*=1.+in_*(uW[i].w*1.6+.25*mir); aw=max(aw,in_*uW[i].w);} vec3 col=G*amb*(1.-.8*lit)+(mir>.5?S:U)*on*mix(gain,1.,mir*.5); col=mix(col,(mir>.5?S:U)*.62,k);
-  vA=uDim*base*fade*mix(.85*uStars,1.,form); vC=col+front*e*.22;
+  vA=uDim*base*fade*mix(.85*uStars,1.,form); vC=col+front*e*.22+hour*(mir>.5?.55:1.)*(1.-k);
   gl_PointSize=uDpr*per*clamp(uK/300.,.72,1.8)*(1.15+aB.x*.55+front*(.3+1.5*e)+sw*.6);
 }`,
   FS = `#version 300 es
@@ -66,9 +70,18 @@ void main(){vec2 c=gl_PointCoord-.5; o=vec4(vC*vA*smoothstep(.5,.18,length(c)),1
   BV = `#version 300 es
 out vec2 v; void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,0.,1.); }`,
   BF = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform vec2 uRes; uniform float uHor,uK,uX,uP,uQ,uLv,uTile,uWho,uTime; uniform vec3 uTop,uGlow,uLine;
+precision highp float; in vec2 v; out vec4 o; uniform vec2 uRes; uniform float uHor,uK,uX,uP,uQ,uLv,uTile,uWho,uTime; uniform vec3 uTop,uGlow,uLine,uSun; uniform vec4 uMoon; uniform float uNat,uCloud;
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
 void main(){ float y=v.y*2.-1.-uHor, py=y*uRes.y*.5, px=(v.x-.5-uX*.5)*uRes.x;
   float hz=y>0.?exp(-y*2.1):exp(y*3.4)*.62; vec3 c=mix(uTop,uGlow,hz*(1.-uTile*.55)*(.55+.45*exp(-px*px/(uRes.x*uRes.x*.22))));
+  // the hour of the day: light on the horizon, clouds, moon
+  float ww=px/uRes.x; c+=uSun*uNat*(1.-uTile)*(y>0.?exp(-y*4.2):exp(y*5.)*.55)*(.3+.7*exp(-ww*ww*7.));
+  if(uCloud*uNat>.01&&y>0.){ vec2 q=vec2(ww*3.+uTime*.006,y*9.); float n=vn(q)*.65+vn(q*vec2(2.3,2.1)+7.)*.35; c+=uSun*uCloud*uNat*.55*smoothstep(.5,.85,n)*exp(-(y-.3)*(y-.3)*14.); }
+  if(uMoon.w>.01){ vec2 m=vec2(v.x*uRes.x,(1.-v.y)*uRes.y)-uMoon.xy; float d=length(m)/uMoon.z,px1=1.3/uMoon.z;
+    float disc=smoothstep(1.+px1,1.-px1,d),cut=smoothstep(.92-px1,.92+px1,length(m/uMoon.z-vec2(.42,-.2)));
+    c+=uMoon.w*(vec3(.93,.95,1.)*disc*(cut*(.8+.2*vn(m/uMoon.z*4.))+.05)+vec3(.30,.46,.9)*(.42*exp(-d*.55)+.10*exp(-d*.12)));
+    if(y<0.){ float w=uRes.x*(.012+.05*-y); c+=uMoon.w*vec3(.5,.66,1.)*exp(-m.x*m.x/(w*w))*exp(y*2.2)*.75*smoothstep(.35,.8,vn(vec2(m.x/uRes.x*30.,y*70.+uTime*.7))); } }
   float h=mix(uP,uQ,uWho),fx=(h-.5)*1.62*uK; vec3 L=mix(vec3(.10,.55,.60),vec3(.75,.42,.12),uWho);
   float side=mix(step(0.,py),step(py,0.),uWho); vec2 d=vec2(px-fx,py)/uK;
   c+=L*uLv*(.30*exp(-dot(d,d)*5.)+.0)*(.35+.65*side)*step(.0001,h);
@@ -97,6 +110,7 @@ const mk = (v, f) => {
 };
 let P,
   B,
+  sky,
   N = 0,
   VA,
   EV,
@@ -186,36 +200,52 @@ function tiles(n) {
   return [a, b];
 }
 
+// Three hours of the day over the Registan. `brick` and `glaze` colour the two kinds of points of the building,
+// `lamp` is the light of the hour and `from` where it falls from: lamps below, the low sun at the left, the moon above
 const THEMES = {
   iliq: {
-    top: [0.082, 0.05, 0.046],
-    glow: [0.235, 0.118, 0.078],
-    line: [0.55, 0.32, 0.2],
-    gh: [0.8, 0.58, 0.46],
-    bg: '#150d0c',
+    top: [0.07, 0.036, 0.03],
+    glow: [0.25, 0.115, 0.05],
+    line: [0.8, 0.45, 0.2],
+    gh: [0.86, 0.56, 0.36],
+    brick: [1, 0.66, 0.3],
+    glaze: [0.12, 0.74, 0.76],
+    lamp: [1, 0.56, 0.18],
+    from: [0.55, 0, 0],
+    sun: [0.3, 0.13, 0.03],
+    sky: [0.8, 0, 0], // stars, clouds, moon
+    bg: '#170d09',
   },
   shafaq: {
-    top: [0.12, 0.052, 0.074],
-    glow: [0.42, 0.17, 0.105],
-    line: [0.85, 0.45, 0.28],
-    gh: [0.98, 0.66, 0.52],
-    bg: '#1f0d13',
+    top: [0.13, 0.06, 0.2],
+    glow: [0.46, 0.13, 0.2],
+    line: [1, 0.6, 0.35],
+    gh: [0.95, 0.5, 0.55],
+    brick: [1, 0.52, 0.42],
+    glaze: [0.56, 0.42, 1],
+    lamp: [1, 0.42, 0.2],
+    from: [0, 0.45, 0],
+    sun: [0.72, 0.29, 0.06],
+    sky: [0.3, 1, 0],
+    bg: '#26102a',
   },
   kok: {
-    top: [0.031, 0.051, 0.094],
-    glow: [0.052, 0.088, 0.15],
-    line: [0.22, 0.3, 0.42],
-    gh: [0.4, 0.52, 0.78],
-    bg: '#080d18',
+    top: [0.012, 0.045, 0.15],
+    glow: [0.03, 0.13, 0.34],
+    line: [0.35, 0.55, 0.95],
+    gh: [0.36, 0.54, 0.95],
+    brick: [0.66, 0.8, 1],
+    glaze: [0.1, 0.4, 1],
+    lamp: [0.5, 0.68, 1],
+    from: [0, 0, 0.4],
+    sun: [0.02, 0.07, 0.17],
+    sky: [2, 0, 1],
+    bg: '#06122e',
   },
 };
+const HOUR = ['top', 'glow', 'line', 'gh', 'brick', 'glaze', 'lamp', 'from', 'sun', 'sky'];
 let theme = 'iliq';
-const mixT = {
-  top: [...THEMES.iliq.top],
-  glow: [...THEMES.iliq.glow],
-  line: [...THEMES.iliq.line],
-  gh: [...THEMES.iliq.gh],
-};
+const mixT = Object.fromEntries(HOUR.map((n) => [n, [...THEMES.iliq[n]]]));
 const marks = new Float32Array(16);
 let L = 0,
   results = [];
@@ -237,6 +267,7 @@ const st = {
   ghost: 0.55,
   k: 1,
   hor: 0,
+  nat: 1,
   yx: 0,
   yy: 0,
   mx: 0,
@@ -261,7 +292,7 @@ function scenes() {
         { k: Math.min(W * 0.42, H * (H < 820 ? 0.29 : 0.4)), y: H < 820 ? 0.71 : 0.68, x: 0.5, t: 0 },
       ]
     : [
-        { k: W / 1.62, y: 0.6, x: 0.5, t: 0 },
+        { k: W / 1.62, y: sky ? 0.67 : 0.6, x: 0.5, t: 0 },
         { k: W * 0.8, y: 0.38, x: 0.5, t: 0 },
         { k: m * 0.9, y: 0.3, x: 0.5, t: 0 },
         { k: W * 0.4, y: 0.27, x: 0.5, t: 1 },
@@ -336,8 +367,10 @@ function draw(t, dt) {
   st.k = ease(st.k, k, r, dt);
   st.hor = ease(st.hor, h, r, dt);
   st.x = ease(st.x, x, r, dt);
-  for (const n of ['top', 'glow', 'line', 'gh'])
+  for (const n of HOUR)
     for (let i = 0; i < 3; i++) mixT[n][i] = ease(mixT[n][i], THEMES[theme][n][i], calm ? 60 : 2.6, dt);
+  // The hour is fullest on the opening screen; under texts and in a lesson it steps back
+  st.nat = ease(st.nat, st.step === 'sayt' ? 1 - 0.5 * Math.min(1, st.scene) : ENTRY.includes(st.step) ? 0.45 : 0.25, 3, dt);
   if (N) st.form = calm ? 1 : Math.min(1, st.form + dt / (st.step === 'sayt' ? 5.5 : 2));
   st.tile = calm
     ? tt
@@ -376,12 +409,30 @@ function draw(t, dt) {
     f('uX', st.x);
     f('uDim', (st.dim = ease(st.dim ?? 1, st.step === 'sertifikat' || PAGES.includes(st.step) ? 0.28 : 1, 3, dt)));
     f('uFa', st.fa);
-    f('uStars', st.step === 'sayt' ? 1 : 0.6);
+    f('uStars', (st.step === 'sayt' ? 1 : 0.6) * mixT.sky[0]);
+    f('uNat', st.nat);
+    f('uCloud', mixT.sky[1]);
+    // The moon stands clear of the texts: beside the title on a phone, between the title and the building on a wide screen
+    if (u.uMoon) {
+      const wide = W >= 900;
+      gl.uniform4f(
+        u.uMoon,
+        W * (wide ? (sky ? 0.4 : 0.46) : 0.84),
+        H * 0.17 + (sky && !wide ? 50 : 0),
+        wide ? H * 0.045 : W * 0.062,
+        mixT.sky[2] * Math.max(0, st.nat * 2 - 1),
+      );
+    }
     const v = (n, a) => u[n] && gl.uniform3f(u[n], ...a);
     v('uTop', mixT.top);
     v('uGlow', mixT.glow);
     v('uLine', mixT.line);
     v('uGh', mixT.gh);
+    v('uBrick', mixT.brick);
+    v('uGlaze', mixT.glaze);
+    v('uLamp', mixT.lamp);
+    v('uFrom', mixT.from);
+    v('uSun', mixT.sun);
     v('uPt', [st.px, st.py, st.pt]);
     if (u['uW[0]']) gl.uniform4fv(u['uW[0]'], marks);
     if (u.uYaw) gl.uniform2f(u.uYaw, st.yx, st.yy);
@@ -398,7 +449,10 @@ function draw(t, dt) {
   gl.bindVertexArray(VA);
   const n = W < 700 ? Math.min(N, 52000) : W * dpr < 1700 ? Math.min(N, 95000) : N;
   gl.uniform1f(P.u.uMir, 2);
-  gl.drawArrays(gl.POINTS, 0, W < 700 ? 500 : 1500);
+  gl.drawArrays(gl.POINTS, 0, (W < 700 ? 500 : 1500) * (theme === 'kok' ? 2 : 1));
+  sky?.draw({ W, H, dpr, t, dt, calm, shown: st.form * Math.max(0, st.nat * 2 - 1), lit: results.filter(Boolean).length });
+  gl.useProgram(P.p);
+  gl.bindVertexArray(VA);
   gl.uniform1f(P.u.uMir, 0);
   gl.drawArrays(gl.POINTS, 0, n);
   gl.uniform1f(P.u.uMir, 1);
@@ -1441,7 +1495,7 @@ $('fon').innerHTML =
   Object.entries(THEMES)
     .map(
       ([k, c]) =>
-        `<label><input type="radio" name="fon" value="${k}"><i style="background:linear-gradient(rgb(${c.top.map((v) => (v * 255 * 1.25) | 0)}),rgb(${c.glow.map((v) => (v * 255 * 1.5) | 0)}))"></i><span data-t="bg.${k}">${t(`bg.${k}`)}</span></label>`,
+        `<label><input type="radio" name="fon" value="${k}"><i style="background:linear-gradient(${[c.top, c.glow, c.lamp].map((g) => `rgb(${g.map((v) => Math.min(255, v * 300) | 0)})`)})"></i><span data-t="bg.${k}">${t(`bg.${k}`)}</span></label>`,
     )
     .join('');
 $('fon').onchange = (e) => paintTheme(e.target.value);
@@ -1474,6 +1528,7 @@ if (!gl) {
 } else {
   P = mk(VS, FS);
   B = mk(BV, BF);
+  sky = createSky(gl, mk);
   EV = gl.createVertexArray();
   tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);

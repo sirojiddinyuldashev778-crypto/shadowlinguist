@@ -1,6 +1,13 @@
+/* Registered, so that a change of the hour fades instead of jumping */
+@property --bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #080d18;
+}
 :root {
   color-scheme: dark;
   --bg: #080d18;
+  transition: --bg 1.2s;
   --ink: #f7f3ee;
   --mute: #c3b8b4;
   --soft: #d8cec9;
@@ -1479,4 +1486,26 @@ header .dars {
 }
 #menda {
   white-space: nowrap;
+}
+
+/* On a phone the texts can reach the building, so they carry their own shade.
+   The sky of constellations (osmon.js) needs a strip above the title. */
+@media (max-width: 899px) {
+  #site .hero h1,
+  #site .hero p,
+  #usul h2 {
+    text-shadow:
+      0 0 3px var(--bg),
+      0 0 14px var(--bg);
+  }
+  .osmon #site .hero {
+    padding-top: 136px;
+  }
+}
+@media (max-width: 899px) and (max-height: 700px) {
+  #site .hero p {
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+    box-shadow: 0 0 14px 10px color-mix(in srgb, var(--bg) 62%, transparent);
+  }
 }
